@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     pathFile = tersimpan.pathFile;
 
     const { teks } = await ekstrakTeksPdf(tersimpan.buffer);
-    const { cakupan } = segmentasiBab1(teks);
+    const { bagian, cakupan } = segmentasiBab1(teks);
 
     const pengajuan = await prisma.pengajuan.create({
       data: {
@@ -68,6 +68,7 @@ export async function POST(request: Request) {
         pathFile,
         teksDokumen: teks,
         cakupan,
+        bagianDokumen: { create: bagian },
         ...(cakupan === null
           ? { statusAnalisis: "SELESAI", skorTotal: 0, rekomendasi: "DITOLAK" }
           : { statusAnalisis: "MENUNGGU" }),

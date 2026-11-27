@@ -18,6 +18,14 @@ enum CakupanDokumen {
   LATAR_BELAKANG
 }
 
+enum KodeBagian {
+  LATAR_BELAKANG
+  RUMUSAN_MASALAH
+  TUJUAN
+  BATASAN
+  MANFAAT
+}
+
 enum StatusRekomendasi {
   DITERIMA
   TIDAK_SINKRON
@@ -49,11 +57,24 @@ model Pengajuan {
   dibuatPada     DateTime           @default(now())
   diperbaruiPada DateTime           @updatedAt
 
-  skorKriteria SkorKriteria[]
-  keputusan    Keputusan?
+  bagianDokumen BagianDokumen[]
+  skorKriteria  SkorKriteria[]
+  keputusan     Keputusan?
 
   @@index([dibuatPada])
   @@map("pengajuan")
+}
+
+model BagianDokumen {
+  id          String     @id @default(uuid())
+  pengajuanId String
+  kode        KodeBagian
+  isi         String
+
+  pengajuan Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+
+  @@unique([pengajuanId, kode])
+  @@map("bagian_dokumen")
 }
 
 model SkorKriteria {

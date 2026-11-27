@@ -1,9 +1,14 @@
-import type { CakupanDokumen } from "@/generated/prisma/enums";
+import type { CakupanDokumen, KodeBagian } from "@/generated/prisma/enums";
 
-export type KodeBagian = "LATAR_BELAKANG" | "RUMUSAN_MASALAH" | "TUJUAN" | "BATASAN" | "MANFAAT";
+export type { KodeBagian };
+
+export type BagianTerdeteksi = {
+  kode: KodeBagian;
+  isi: string;
+};
 
 export type HasilSegmentasi = {
-  bagian: Partial<Record<KodeBagian, string>>;
+  bagian: BagianTerdeteksi[];
   cakupan: CakupanDokumen | null;
 };
 
@@ -82,5 +87,10 @@ export function segmentasiBab1(teks: string): HasilSegmentasi {
     cakupan = bagian.RUMUSAN_MASALAH && bagian.TUJUAN ? "BAB1_LENGKAP" : "LATAR_BELAKANG";
   }
 
-  return { bagian, cakupan };
+  const daftarBagian = POLA_BAGIAN.flatMap(([kode]) => {
+    const isi = bagian[kode];
+    return isi ? [{ kode, isi }] : [];
+  });
+
+  return { bagian: daftarBagian, cakupan };
 }
