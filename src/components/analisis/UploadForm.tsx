@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { FileText, LoaderCircle, Sparkles, Upload, X } from "lucide-react";
 
 const MAKS_UKURAN = 10 * 1024 * 1024;
-const EKSTENSI_DIIZINKAN = ".pdf"; // DIUBAH: hanya PDF
+const EKSTENSI_DIIZINKAN = ".pdf";
 
 type FieldWajib = "nama" | "nim" | "judul" | "berkas";
 type FormErrors = Partial<Record<FieldWajib, string>>;
@@ -83,7 +83,8 @@ export default function UploadForm() {
     try {
       const response = await fetch("/api/analisis", { method: "POST", body: data });
       if (!response.ok) {
-        throw new Error(`Gagal mengirim data (status ${response.status}). Coba lagi.`);
+        const galat: { pesan?: string } = await response.json().catch(() => ({}));
+        throw new Error(galat.pesan ?? `Gagal mengirim data (status ${response.status}). Coba lagi.`);
       }
       const hasil: { id: string } = await response.json();
       router.push(`/analisis/${hasil.id}`);
@@ -226,12 +227,11 @@ export default function UploadForm() {
             <span className="text-sm font-semibold text-neutral-900">
               Klik untuk memilih file atau seret ke sini
             </span>
-            {/* DIUBAH: hanya PDF */}
             <span className="text-[13px] text-neutral-600">PDF, maksimal 10 MB</span>
             <input
               id="berkas"
               type="file"
-              accept=".pdf,application/pdf" // DIUBAH
+              accept=".pdf,application/pdf"
               onChange={handleInputBerkas}
               aria-describedby={errors.berkas ? "berkas-error" : undefined}
               className="sr-only"
@@ -265,9 +265,9 @@ export default function UploadForm() {
           className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-70"
         >
           {mengirim ? (
-            <LoaderCircle className="size-18px animate-spin" aria-hidden="true" />
+            <LoaderCircle className="size-[18px] animate-spin" aria-hidden="true" />
           ) : (
-            <Sparkles className="size-18px" aria-hidden="true" />
+            <Sparkles className="size-[18px]" aria-hidden="true" />
           )}
           {mengirim ? "Menganalisis..." : "Mulai Analisis"}
         </button>
