@@ -3,19 +3,12 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import UploadForm from "@/components/analisis/UploadForm";
+import { KRITERIA, labelKebutuhan } from "@/lib/kriteria";
 import type { StatusRekomendasi } from "@/types/analisis";
 
 export const metadata: Metadata = {
   title: "Analisis Baru",
 };
-
-const KRITERIA = [
-  { nama: "Judul – latar belakang", bobot: 25, butuh: "Latar Belakang" },
-  { nama: "Judul – rumusan masalah", bobot: 25, butuh: "Rumusan Masalah" },
-  { nama: "Rumusan – tujuan", bobot: 20, butuh: "Rumusan Masalah dan Tujuan" },
-  { nama: "Objek & lokasi penelitian", bobot: 15, butuh: "Latar Belakang" },
-  { nama: "Kesesuaian metode", bobot: 15, butuh: "Latar Belakang" },
-];
 
 const ATURAN: { status: StatusRekomendasi; syarat: string }[] = [
   { status: "DITERIMA", syarat: "Skor total minimal 75 dan tidak ada kriteria di bawah 50." },
@@ -49,10 +42,10 @@ export default function AnalisisBaruPage() {
             <h2 className="text-[15px] font-semibold text-neutral-900">Kriteria yang dinilai</h2>
             <ul className="flex flex-col gap-3">
               {KRITERIA.map((kriteria) => (
-                <li key={kriteria.nama} className="flex justify-between gap-3">
+                <li key={kriteria.kode} className="flex justify-between gap-3">
                   <div className="flex flex-col">
                     <span className="text-sm text-neutral-800">{kriteria.nama}</span>
-                    <span className="text-xs text-neutral-600">Butuh: {kriteria.butuh}</span>
+                    <span className="text-xs text-neutral-600">Butuh: {labelKebutuhan(kriteria)}</span>
                   </div>
                   <span className="text-sm font-semibold text-neutral-600">{kriteria.bobot}%</span>
                 </li>

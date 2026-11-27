@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ChevronLeft, CircleCheck, CircleDashed, FileText } from "lucide-react";
+import MuatUlangOtomatis from "@/components/analisis/MuatUlangOtomatis";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import type { CakupanDokumen, KodeBagian, StatusAnalisis } from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
@@ -86,6 +87,8 @@ async function ambilPengajuan(id: string) {
       skorTotal: true,
       rekomendasi: true,
       dibuatPada: true,
+      modelVersi: true,
+      promptVersi: true,
       bagianDokumen: { select: { kode: true, isi: true } },
       skorKriteria: {
         orderBy: { bobot: "desc" },
@@ -182,6 +185,11 @@ function HasilRingkas({ p }: { p: Pengajuan }) {
               <p className="text-[13px] leading-relaxed text-neutral-700">{p.keputusan.catatan}</p>
             )}
           </div>
+          {p.modelVersi && (
+            <p className="text-xs text-neutral-500">
+              Dinilai dengan {p.modelVersi} · {p.promptVersi}
+            </p>
+          )}
         </div>
       ) : (
         <p className="text-sm leading-relaxed text-neutral-600">
@@ -334,6 +342,7 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
   return (
     <div className="flex flex-col gap-7">
       <InfoPengajuan p={p} />
+      {(p.statusAnalisis === "MENUNGGU" || p.statusAnalisis === "DIPROSES") && <MuatUlangOtomatis />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <SkorKriteria p={p} />
         <div className="flex flex-col gap-6">

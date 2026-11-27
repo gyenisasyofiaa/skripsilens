@@ -1,8 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { prisma } from "@/server/db/client";
 import { ekstrakTeksPdf } from "@/server/parsing/extract-text";
 import { segmentasiBab1 } from "@/server/parsing/segment";
+import { jalankanPenilaian } from "@/server/penilaian";
 import { BerkasTidakValidError, hapusFile, simpanPdf } from "@/server/storage";
+
+export const maxDuration = 300;
 
 const MAKS_PANJANG_NAMA = 100;
 const MAKS_PANJANG_JUDUL = 300;
@@ -75,6 +78,10 @@ export async function POST(request: Request) {
       },
       select: { id: true },
     });
+
+    if (cakupan !== null) {
+      after(() => jalankanPenilaian(pengajuan.id));
+    }
 
     return NextResponse.json({ id: pengajuan.id }, { status: 201 });
   } catch (error) {
