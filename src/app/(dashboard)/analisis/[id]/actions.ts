@@ -1,0 +1,66 @@
+"use server";
+
+import { refresh } from "next/cache";
+import type { JenisKeputusan } from "@/generated/prisma/enums";
+import { prisma } from "@/server/db/client";
+
+const JENIS_KEPUTUSAN: JenisKeputusan[] = ["DISETUJUI", "REVISI", "DITOLAK"];
+const MAKS_PANJANG_CATATAN = 1000;
+
+export type StateKeputusan = {
+  status: "awal" | "berhasil" | "gagal";
+  pesan?: string;
+  galat?: { keputusan?: string; catatan?: string };
+  nilai?: { keputusan: string; catatan: string };
+};
+
+export async function simpanKeputusan(
+  pengajuanId: string,
+  _sebelumnya: StateKeputusan,
+  data: FormData,
+): Promise<StateKeputusan> {
+  const keputusan = data.get("keputusan");
+  const catatanMentah = data.get("catatan");
+  const catatan = typeof catatanMentah === "string" ? catatanMentah.trim() : "";
+
+  const galat: StateKeputusan["galat"] = {};
+  if (typeof keputusan !== "string" || !JENIS_KEPUTUSAN.includes(keputusan as JenisKeputusan)) {
+    galat.keputusan = "Pilih salah satu keputusan.";
+  }
+  if (catatan.length > MAKS_PANJANG_CATATAN) {
+    galat.catatan = `Catatan maksimal ${MAKS_PANJANG_CATATAN} karakter.`;
+  } else if ((keputusan === "REVISI" || keputusan === "DITOLAK") && catatan.length === 0) {
+    galat.catatan = "Tulis alasan agar mahasiswa tahu apa yang perlu diperbaiki.";
+  }
+  if (galat.keputusan || galat.catatan) {
+    return { status: "gagal", galat, nilai: { keputusan: String(keputusan ?? ""), catatan } };
+  }
+
+  const jenis = keputusan as JenisKeputusan;
+  const nilai = { keputusan: jenis, catatan };
+
+  try {
+    const pengajuan = await prisma.pengajuan.findUnique({
+      where: { id: pengajuanId },
+      select: { statusAnalisis: true },
+    });
+    if (!pengajuan) {
+      return { status: "gagal", pesan: "Pengajuan tidak ditemukan.", nilai };
+    }
+    if (pengajuan.statusAnalisis !== "SELESAI") {
+      return { status: "gagal", pesan: "Keputusan baru dapat disimpan setelah analisis selesai.", nilai };
+    }
+
+    await prisma.keputusan.upsert({
+      where: { pengajuanId },
+      create: { pengajuanId, keputusan: jenis, catatan: catatan || null },
+      update: { keputusan: jenis, catatan: catatan || null, diputuskanPada: new Date() },
+    });
+  } catch (error) {
+    console.error(`Gagal menyimpan keputusan untuk ${pengajuanId}:`, error);
+    return { status: "gagal", pesan: "Keputusan gagal disimpan. Coba lagi.", nilai };
+  }
+
+  refresh();
+  return { status: "berhasil", pesan: "Keputusan tersimpan." };
+}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ChevronLeft, CircleCheck, CircleDashed, FileText } from "lucide-react";
+import FormKeputusan from "@/components/analisis/FormKeputusan";
 import MuatUlangOtomatis from "@/components/analisis/MuatUlangOtomatis";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import type { CakupanDokumen, KodeBagian, StatusAnalisis } from "@/generated/prisma/enums";
@@ -181,9 +182,6 @@ function HasilRingkas({ p }: { p: Pengajuan }) {
           <div className="flex flex-col gap-1 border-t border-neutral-100 pt-3">
             <span className="text-xs text-neutral-600">Keputusan Kaprodi</span>
             <span className={`text-sm ${keputusan.className}`}>{keputusan.label}</span>
-            {p.keputusan?.catatan && (
-              <p className="text-[13px] leading-relaxed text-neutral-700">{p.keputusan.catatan}</p>
-            )}
           </div>
           {p.modelVersi && (
             <p className="text-xs text-neutral-500">
@@ -335,6 +333,25 @@ function SkorKriteria({ p }: { p: Pengajuan }) {
   );
 }
 
+function KartuKeputusan({ id, p }: { id: string; p: Pengajuan }) {
+  if (p.statusAnalisis !== "SELESAI") return null;
+
+  return (
+    <Kartu judul="Keputusan Kaprodi">
+      <p className="text-[13px] leading-relaxed text-neutral-600">
+        {p.keputusan
+          ? `Terakhir diputuskan ${formatTanggal.format(p.keputusan.diputuskanPada)}. Anda dapat mengubahnya.`
+          : "Rekomendasi sistem hanya alat bantu. Tetapkan keputusan resmi di sini."}
+      </p>
+      <FormKeputusan
+        pengajuanId={id}
+        keputusan={p.keputusan?.keputusan ?? null}
+        catatan={p.keputusan?.catatan ?? null}
+      />
+    </Kartu>
+  );
+}
+
 async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const p = await ambilPengajuan(id);
@@ -347,6 +364,7 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
         <SkorKriteria p={p} />
         <div className="flex flex-col gap-6">
           <HasilRingkas p={p} />
+          <KartuKeputusan id={id} p={p} />
           <CakupanDanBagian p={p} />
         </div>
       </div>
