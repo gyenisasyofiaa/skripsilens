@@ -44,6 +44,7 @@ export async function kumpulkanFaktaDasar(pengajuanId: string, konteks?: Konteks
         ajuanId: true,
         statusAnalisis: true,
         skorTotal: true,
+        cakupan: true,
         bagianDokumen: { where: { kode: "LATAR_BELAKANG" }, select: { isi: true } },
       },
     }),
@@ -59,7 +60,8 @@ export async function kumpulkanFaktaDasar(pengajuanId: string, konteks?: Konteks
   return bentukFaktaDasar(
     {
       skorTotal: p.skorTotal,
-      adaLatarBelakang: latarBelakang !== null,
+      // Segmentasi hanya mengisi cakupan bila Latar Belakang ditemukan (lihat segmentasiBab1).
+      adaLatarBelakang: p.cakupan !== null || latarBelakang !== null,
       formula: cekFormulaJudul(p.judul, k.peminatan),
       peminatan: tentukanPeminatan(p.judul, latarBelakang, k.peminatan).terpilih,
       duplikasi: cekDuplikasi(p.judul, pembanding, k.peminatan, 5, keAmbangDuplikasi(k.parameter)),
