@@ -1,0 +1,114 @@
+import "server-only";
+import { prisma } from "@/server/db/client";
+
+export type SumberSyarat = "DATA" | "MANUAL" | "TIDAK_ADA_DATA";
+
+export type ButirSyarat = {
+  kode: string;
+  label: string;
+  /** Hasil otomatis dari data akademik; null jika mahasiswa tidak ada di data impor. */
+  otomatis: boolean | null;
+  keteranganOtomatis: string | null;
+  manual: boolean | null;
+  terpenuhi: boolean;
+  sumber: SumberSyarat;
+};
+
+export type ChecklistSyarat = {
+  pengaturan: { id: string; tahunAjaran: string; semester: string } | null;
+  adaDataAkademik: boolean;
+  butir: ButirSyarat[];
+  lengkap: boolean;
+};
+
+export async function ambilPengaturanAktif() {
+  return prisma.pengaturanSyarat.findFirst({
+    where: { aktif: true },
+    include: { peminatan: { orderBy: { urutan: "asc" } } },
+  });
+}
+
+export async function ambilPeminatanAktif() {
+  const pengaturan = await ambilPengaturanAktif();
+  return pengaturan?.peminatan.map((p) => ({ nama: p.nama, kataKunci: p.kataKunci })) ?? [];
+}
+
+const samakan = (teks: string) => teks.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * Menyusun checklist syarat akademik sebuah pengajuan berdasarkan pengaturan periodenya
+ * (atau periode aktif), data akademik hasil impor, dan koreksi manual Kaprodi.
+ */
+export async function hitungChecklistSyarat(pengajuanId: string): Promise<ChecklistSyarat> {
+  const pengajuan = await prisma.pengajuan.findUniqueOrThrow({
+    where: { id: pengajuanId },
+    select: {
+      nim: true,
+      pengaturan: true,
+      koreksiSyarat: { select: { kode: true, terpenuhi: true } },
+    },
+  });
+
+  const pengaturan = pengajuan.pengaturan ?? (await ambilPengaturanAktif());
+  if (!pengaturan) {
+    return { pengaturan: null, adaDataAkademik: false, butir: [], lengkap: false };
+  }
+
+  const data = await prisma.dataAkademik.findUnique({
+    where: { pengaturanId_nomorBp: { pengaturanId: pengaturan.id, nomorBp: pengajuan.nim } },
+  });
+  const koreksi = new Map(pengajuan.koreksiSyarat.map((k) => [k.kode, k.terpenuhi]));
+  const lulus = new Set((data?.mataKuliahLulus ?? []).map(samakan));
+
+  const daftar: Omit<ButirSyarat, "manual" | "terpenuhi" | "sumber">[] = [];
+
+  if (pengaturan.wajibKp) {
+    daftar.push({
+      kode: "KP",
+      label: "Lulus Kerja Praktek",
+      otomatis: data ? data.lulusKp : null,
+      keteranganOtomatis: data ? (data.lulusKp ? "Lulus" : "Belum lulus") : null,
+    });
+  }
+  daftar.push({
+    kode: "SKS_TOTAL",
+    label: `SKS total minimal ${pengaturan.minSksTotal}`,
+    otomatis: data ? data.sksTotal >= pengaturan.minSksTotal : null,
+    keteranganOtomatis: data ? `${data.sksTotal} SKS` : null,
+  });
+  daftar.push({
+    kode: "SKS_PEMINATAN",
+    label: `SKS peminatan minimal ${pengaturan.minSksPeminatan}`,
+    otomatis: data ? data.sksPeminatan >= pengaturan.minSksPeminatan : null,
+    keteranganOtomatis: data ? `${data.sksPeminatan} SKS` : null,
+  });
+  for (const mk of pengaturan.mataKuliahWajib) {
+    daftar.push({
+      kode: `MK:${samakan(mk)}`,
+      label: `Lulus ${mk}`,
+      otomatis: data ? lulus.has(samakan(mk)) : null,
+      keteranganOtomatis: data ? (lulus.has(samakan(mk)) ? "Lulus" : "Tidak ada di data") : null,
+    });
+  }
+  if (pengaturan.wajibKrs) {
+    daftar.push({
+      kode: "KRS",
+      label: "Mengontrak Skripsi di KRS semester berjalan",
+      otomatis: data ? data.krsSkripsi : null,
+      keteranganOtomatis: data ? (data.krsSkripsi ? "Ada di KRS" : "Tidak ada di KRS") : null,
+    });
+  }
+
+  const butir = daftar.map((b): ButirSyarat => {
+    const manual = koreksi.get(b.kode) ?? null;
+    const sumber: SumberSyarat = manual !== null ? "MANUAL" : b.otomatis !== null ? "DATA" : "TIDAK_ADA_DATA";
+    return { ...b, manual, terpenuhi: manual ?? b.otomatis ?? false, sumber };
+  });
+
+  return {
+    pengaturan: { id: pengaturan.id, tahunAjaran: pengaturan.tahunAjaran, semester: pengaturan.semester },
+    adaDataAkademik: Boolean(data),
+    butir,
+    lengkap: butir.every((b) => b.terpenuhi),
+  };
+}

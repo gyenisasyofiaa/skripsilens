@@ -2,6 +2,7 @@ generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
 }
+
 datasource db {
   provider = "postgresql"
 }
@@ -18,6 +19,20 @@ enum CakupanDokumen {
   LATAR_BELAKANG
 }
 
+enum KodeBagian {
+  LATAR_BELAKANG
+  RUMUSAN_MASALAH
+  HIPOTESIS
+  TUJUAN
+  BATASAN
+  MANFAAT
+}
+
+enum Semester {
+  GANJIL
+  GENAP
+}
+
 enum StatusRekomendasi {
   DITERIMA
   TIDAK_SINKRON
@@ -28,6 +43,12 @@ enum JenisKeputusan {
   DISETUJUI
   REVISI
   DITOLAK
+}
+
+/// ADMIN = staf/operator prodi (kelola akun & data), KAPRODI = pengambil keputusan.
+enum Peran {
+  ADMIN
+  KAPRODI
 }
 
 model Pengajuan {
@@ -46,14 +67,30 @@ model Pengajuan {
   rekomendasi    StatusRekomendasi?
   modelVersi     String?
   promptVersi    String?
+  pengaturanId   String?
   dibuatPada     DateTime           @default(now())
   diperbaruiPada DateTime           @updatedAt
 
-  skorKriteria SkorKriteria[]
-  keputusan    Keputusan?
+  pengaturan    PengaturanSyarat? @relation(fields: [pengaturanId], references: [id], onDelete: SetNull)
+  bagianDokumen BagianDokumen[]
+  skorKriteria  SkorKriteria[]
+  keputusan     Keputusan?
+  koreksiSyarat KoreksiSyarat[]
 
   @@index([dibuatPada])
   @@map("pengajuan")
+}
+
+model BagianDokumen {
+  id          String     @id @default(uuid())
+  pengajuanId String
+  kode        KodeBagian
+  isi         String
+
+  pengajuan Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+
+  @@unique([pengajuanId, kode])
+  @@map("bagian_dokumen")
 }
 
 model SkorKriteria {
@@ -75,13 +112,148 @@ model SkorKriteria {
 }
 
 model Keputusan {
-  id             String         @id @default(uuid())
-  pengajuanId    String         @unique
-  keputusan      JenisKeputusan
-  catatan        String?
-  diputuskanPada DateTime       @default(now())
+  id               String         @id @default(uuid())
+  pengajuanId      String         @unique
+  keputusan        JenisKeputusan
+  catatan          String?
+  diputuskanPada   DateTime       @default(now())
+  diputuskanOlehId String?
+
+  pengajuan      Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  diputuskanOleh Pengguna? @relation(fields: [diputuskanOlehId], references: [id], onDelete: SetNull)
+
+  @@map("keputusan")
+}
+
+/// Syarat pengajuan judul untuk satu periode (tahun ajaran + semester).
+/// Semua angka syarat diisi Kaprodi lewat halaman Pengaturan, tidak di-hardcode.
+model PengaturanSyarat {
+  id              String   @id @default(uuid())
+  tahunAjaran     String
+  semester        Semester
+  aktif           Boolean  @default(false)
+  minSksTotal     Int
+  minSksPeminatan Int
+  wajibKp         Boolean  @default(true)
+  wajibKrs        Boolean  @default(true)
+  mataKuliahWajib String[]
+  dibuatPada      DateTime @default(now())
+  diperbaruiPada  DateTime @updatedAt
+
+  peminatan    Peminatan[]
+  dataAkademik DataAkademik[]
+  pengajuan    Pengajuan[]
+
+  @@unique([tahunAjaran, semester])
+  @@map("pengaturan_syarat")
+}
+
+model Peminatan {
+  id           String   @id @default(uuid())
+  pengaturanId String
+  nama         String
+  kataKunci    String[]
+  urutan       Int      @default(0)
+
+  pengaturan PengaturanSyarat @relation(fields: [pengaturanId], references: [id], onDelete: Cascade)
+
+  @@map("peminatan")
+}
+
+/// Data akademik mahasiswa hasil impor CSV, per periode.
+model DataAkademik {
+  id              String   @id @default(uuid())
+  pengaturanId    String
+  nomorBp         String
+  nama            String?
+  sksTotal        Int
+  sksPeminatan    Int
+  lulusKp         Boolean
+  krsSkripsi      Boolean
+  mataKuliahLulus String[]
+  diimporPada     DateTime @default(now())
+
+  pengaturan PengaturanSyarat @relation(fields: [pengaturanId], references: [id], onDelete: Cascade)
+
+  @@unique([pengaturanId, nomorBp])
+  @@map("data_akademik")
+}
+
+/// Koreksi manual Kaprodi atas satu butir checklist syarat (menimpa hasil otomatis).
+model KoreksiSyarat {
+  id          String   @id @default(uuid())
+  pengajuanId String
+  kode        String
+  terpenuhi   Boolean
+  diubahPada  DateTime @default(now()) @updatedAt
 
   pengajuan Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
 
-  @@map("keputusan")
+  @@unique([pengajuanId, kode])
+  @@map("koreksi_syarat")
+}
+
+/// Judul skripsi terdahulu (dari repository prodi) untuk cek duplikasi.
+model JudulTerdahulu {
+  id         String   @id @default(uuid())
+  judul      String
+  peminatan  String?
+  /// Status di repository prodi, misal "Dalam Proses" atau "Selesai".
+  status     String?
+  nama       String?
+  nomorBp    String?
+  tahun      Int?
+  dibuatPada DateTime @default(now())
+
+  @@map("judul_terdahulu")
+}
+
+/// Akun yang boleh masuk ke SkripsiLens. Akun dibuat oleh Admin (tidak ada pendaftaran publik).
+model Pengguna {
+  id             String    @id @default(uuid())
+  nama           String
+  email          String    @unique
+  /// Hash scrypt (format: scrypt$salt$hash). Password asli tidak pernah disimpan.
+  hashPassword   String
+  peran          Peran     @default(KAPRODI)
+  aktif          Boolean   @default(true)
+  /// Penghitung gagal masuk berturut-turut untuk mengunci akun sementara.
+  gagalMasuk     Int       @default(0)
+  terkunciSampai DateTime?
+  terakhirMasuk  DateTime?
+  dibuatPada     DateTime  @default(now())
+  diperbaruiPada DateTime  @updatedAt
+
+  sesi       Sesi[]
+  tokenReset TokenResetPassword[]
+  keputusan  Keputusan[]
+
+  @@map("pengguna")
+}
+
+/// Sesi login. `id` berisi hash SHA-256 dari token di cookie, jadi token asli tidak tersimpan di database.
+model Sesi {
+  id          String   @id
+  penggunaId  String
+  kedaluwarsa DateTime
+  dibuatPada  DateTime @default(now())
+
+  pengguna Pengguna @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
+
+  @@index([penggunaId])
+  @@map("sesi")
+}
+
+/// Token sekali pakai untuk fitur lupa password (disimpan sebagai hash SHA-256).
+model TokenResetPassword {
+  id          String    @id
+  penggunaId  String
+  kedaluwarsa DateTime
+  dipakaiPada DateTime?
+  dibuatPada  DateTime  @default(now())
+
+  pengguna Pengguna @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
+
+  @@index([penggunaId])
+  @@map("token_reset_password")
 }

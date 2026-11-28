@@ -8,6 +8,10 @@ export type RingkasanPengajuan = {
   nim: string;
   judul: string;
   skorTotal: number;
+  /** Hasil sinkron judul–isi saja. */
   rekomendasi: StatusRekomendasi;
+  /** Gabungan sinkron judul–isi, formula judul, dan duplikasi. */
+  rekomendasiAkhir: "DITERIMA" | "PERLU_REVISI" | "DITOLAK";
+  duplikat: boolean;
   keputusan: StatusKeputusan;
 };

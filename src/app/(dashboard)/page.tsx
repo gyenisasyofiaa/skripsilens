@@ -1,7 +1,13 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import StatusBadge from "@/components/analisis/StatusBadge";
+import KeadaanKosong from "@/components/ui/KeadaanKosong";
+import { wajibMasuk } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
+import { LABEL_SINKRON } from "@/lib/rekomendasi-akhir";
+import { hitungRekomendasiAkhir } from "@/server/penilaian/rekomendasi";
 import type { RingkasanPengajuan, StatusKeputusan } from "@/types/analisis";
 
 export const metadata: Metadata = {
@@ -32,33 +38,101 @@ const LANGKAH_PANDUAN = [
   },
 ];
 
-const KOLOM_TABEL = ["Mahasiswa", "Judul", "Skor", "Rekomendasi", "Keputusan"];
+const KOLOM_TABEL = ["Mahasiswa", "Judul", "Sinkron judul–isi", "Rekomendasi akhir", "Keputusan"];
 
-async function ambilDataBeranda() {
-  const [total, menunggu, diterima, tidakDiterima, terbaru] = await Promise.all([
+function TandaDuplikat() {
+  return (
+    <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
+      Sudah pernah diteliti
+    </span>
+  );
+}
+
+async function Sapaan() {
+  const { nama } = await wajibMasuk();
+  return <>Selamat datang, {nama}</>;
+}
+
+async function KartuRingkasan() {
+  await wajibMasuk();
+
+  const [total, menunggu, selesai] = await Promise.all([
     prisma.pengajuan.count(),
     prisma.pengajuan.count({
       where: { statusAnalisis: "SELESAI", keputusan: { is: null } },
     }),
-    prisma.pengajuan.count({ where: { rekomendasi: "DITERIMA" } }),
-    prisma.pengajuan.count({
-      where: { rekomendasi: { in: ["TIDAK_SINKRON", "DITOLAK"] } },
-    }),
     prisma.pengajuan.findMany({
-      where: { statusAnalisis: "SELESAI" },
-      orderBy: { dibuatPada: "desc" },
-      take: JUMLAH_TERBARU,
-      select: {
-        id: true,
-        namaMahasiswa: true,
-        nim: true,
-        judul: true,
-        skorTotal: true,
-        rekomendasi: true,
-        keputusan: { select: { keputusan: true } },
-      },
+      where: { statusAnalisis: "SELESAI", rekomendasi: { not: null } },
+      select: { id: true, judul: true, rekomendasi: true },
     }),
   ]);
+
+  const akhir = [
+    ...(
+      await hitungRekomendasiAkhir(
+        selesai.flatMap((p) => (p.rekomendasi ? [{ ...p, rekomendasi: p.rekomendasi }] : [])),
+      )
+    ).values(),
+  ];
+  const jumlah = (status: string) => akhir.filter((a) => a.status === status).length;
+
+  const ringkasan = [
+    { label: "Total pengajuan", nilai: total, className: "text-neutral-900" },
+    { label: "Menunggu keputusan", nilai: menunggu, className: "text-neutral-900" },
+    { label: "Rekomendasi diterima", nilai: jumlah("DITERIMA"), className: "text-green-800" },
+    {
+      label: "Perlu revisi / ditolak",
+      nilai: `${jumlah("PERLU_REVISI")} / ${jumlah("DITOLAK")}`,
+      className: "text-amber-800",
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {ringkasan.map((item) => (
+        <div
+          key={item.label}
+          className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-white p-4 sm:p-5"
+        >
+          <span className="text-[13px] text-neutral-600">{item.label}</span>
+          <span className={`text-2xl font-bold sm:text-3xl ${item.className}`}>{item.nilai}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function KerangkaRingkasan() {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-hidden="true">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div key={index} className="h-24 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100 sm:h-28" />
+      ))}
+    </div>
+  );
+}
+
+async function DaftarTerbaru() {
+  await wajibMasuk();
+
+  const terbaru = await prisma.pengajuan.findMany({
+    where: { statusAnalisis: "SELESAI" },
+    orderBy: { dibuatPada: "desc" },
+    take: JUMLAH_TERBARU,
+    select: {
+      id: true,
+      namaMahasiswa: true,
+      nim: true,
+      judul: true,
+      skorTotal: true,
+      rekomendasi: true,
+      keputusan: { select: { keputusan: true } },
+    },
+  });
+
+  const akhir = await hitungRekomendasiAkhir(
+    terbaru.flatMap((p) => (p.rekomendasi ? [{ id: p.id, judul: p.judul, rekomendasi: p.rekomendasi }] : [])),
+  );
 
   const daftar: RingkasanPengajuan[] = terbaru.flatMap((p) =>
     p.skorTotal !== null && p.rekomendasi !== null
@@ -70,32 +144,129 @@ async function ambilDataBeranda() {
             judul: p.judul,
             skorTotal: p.skorTotal,
             rekomendasi: p.rekomendasi,
+            rekomendasiAkhir: akhir.get(p.id)?.status ?? "DITOLAK",
+            duplikat: akhir.get(p.id)?.alasan.some((a) => a.jenis === "DUPLIKAT") ?? false,
             keputusan: p.keputusan?.keputusan ?? "MENUNGGU",
           },
         ]
       : [],
   );
 
-  return {
-    ringkasan: [
-      { label: "Total pengajuan", nilai: total, className: "text-neutral-900" },
-      { label: "Menunggu keputusan", nilai: menunggu, className: "text-neutral-900" },
-      { label: "Rekomendasi diterima", nilai: diterima, className: "text-green-800" },
-      { label: "Tidak sinkron / ditolak", nilai: tidakDiterima, className: "text-amber-800" },
-    ],
-    daftar,
-  };
+  if (daftar.length === 0) {
+    return (
+      <KeadaanKosong
+        judul="Belum ada pengajuan"
+        pesan="Pengajuan yang selesai dianalisis akan tampil di sini."
+        aksi={
+          <Link href="/analisis/baru" className="text-sm font-semibold text-brand hover:underline">
+            Buat analisis baru
+          </Link>
+        }
+      />
+    );
+  }
+
+  return (
+    <>
+      <ul className="flex flex-col gap-3 md:hidden">
+        {daftar.map((p) => (
+          <li key={p.id} className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Link href={`/analisis/${p.id}`} className="text-sm font-semibold text-neutral-900 hover:text-brand">
+                  {p.namaMahasiswa}
+                </Link>
+                <p className="text-xs text-neutral-600">{p.nim}</p>
+              </div>
+              <span className="text-right text-sm font-bold text-neutral-900">
+                {p.skorTotal}
+                <span className="font-normal text-neutral-600">/100</span>
+                <span className={`block text-xs font-medium ${LABEL_SINKRON[p.rekomendasi].className}`}>
+                  {LABEL_SINKRON[p.rekomendasi].label}
+                </span>
+              </span>
+            </div>
+            <p className="text-[13px] leading-relaxed text-neutral-700">{p.judul}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={p.rekomendasiAkhir} />
+                {p.duplikat && <TandaDuplikat />}
+              </span>
+              <span className={`text-xs ${KEPUTUSAN_STYLE[p.keputusan].className}`}>
+                Keputusan: {KEPUTUSAN_STYLE[p.keputusan].label}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-xl border border-neutral-200 bg-white md:block">
+        <table className="w-full min-w-180 text-left text-sm">
+          <thead className="bg-neutral-50">
+            <tr>
+              {KOLOM_TABEL.map((kolom) => (
+                <th
+                  key={kolom}
+                  scope="col"
+                  className="border-b border-neutral-200 px-4 py-3 text-xs font-semibold text-neutral-600"
+                >
+                  {kolom}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {daftar.map((p) => (
+              <tr key={p.id}>
+                <td className="px-4 py-3.5 align-top">
+                  <Link href={`/analisis/${p.id}`} className="font-semibold text-neutral-900 hover:text-brand">
+                    {p.namaMahasiswa}
+                  </Link>
+                  <p className="text-xs text-neutral-600">{p.nim}</p>
+                </td>
+                <td className="max-w-sm px-4 py-3.5 align-top text-neutral-700">{p.judul}</td>
+                <td className="px-4 py-3.5 align-top">
+                  <p className="font-semibold text-neutral-900">{p.skorTotal}</p>
+                  <p className={`text-xs ${LABEL_SINKRON[p.rekomendasi].className}`}>
+                    {LABEL_SINKRON[p.rekomendasi].label}
+                  </p>
+                </td>
+                <td className="px-4 py-3.5 align-top">
+                  <div className="flex flex-col items-start gap-1.5">
+                    <StatusBadge status={p.rekomendasiAkhir} />
+                    {p.duplikat && <TandaDuplikat />}
+                  </div>
+                </td>
+                <td className={`px-4 py-3.5 align-top ${KEPUTUSAN_STYLE[p.keputusan].className}`}>
+                  {KEPUTUSAN_STYLE[p.keputusan].label}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }
 
-export default async function BerandaPage() {
-  await connection();
-  const { ringkasan, daftar } = await ambilDataBeranda();
+function KerangkaDaftar() {
+  return (
+    <div className="flex flex-col gap-3" aria-hidden="true">
+      {Array.from({ length: 3 }, (_, index) => (
+        <div key={index} className="h-20 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />
+      ))}
+    </div>
+  );
+}
 
+export default function BerandaPage() {
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-1.5">
         <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Selamat datang, Kaprodi
+          <Suspense fallback="Selamat datang">
+            <Sapaan />
+          </Suspense>
         </h1>
         <p className="text-[15px] text-neutral-600">
           Pantau pengajuan judul skripsi dan tinjau rekomendasi sistem sebelum memutuskan.
@@ -106,97 +277,27 @@ export default async function BerandaPage() {
         <h2 id="ringkasan-title" className="text-lg font-semibold text-neutral-900">
           Ringkasan
         </h2>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {ringkasan.map((item) => (
-            <div
-              key={item.label}
-              className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-white p-4 sm:p-5"
-            >
-              <span className="text-[13px] text-neutral-600">{item.label}</span>
-              <span className={`text-2xl font-bold sm:text-3xl ${item.className}`}>{item.nilai}</span>
-            </div>
-          ))}
-        </div>
+        <Suspense fallback={<KerangkaRingkasan />}>
+          <KartuRingkasan />
+        </Suspense>
       </section>
 
       <section id="terbaru" aria-labelledby="terbaru-title" className="flex flex-col gap-4">
-        <h2 id="terbaru-title" className="text-lg font-semibold text-neutral-900">
-          Pengajuan Terbaru
-        </h2>
-
-        {daftar.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-neutral-300 bg-white px-6 py-10 text-center">
-            <p className="text-sm font-semibold text-neutral-900">Belum ada pengajuan</p>
-            <p className="mt-1 text-sm text-neutral-600">
-              Pengajuan yang selesai dianalisis akan tampil di sini.
-            </p>
-          </div>
-        ) : (
-          <>
-            <ul className="flex flex-col gap-3 md:hidden">
-              {daftar.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-neutral-900">{p.namaMahasiswa}</p>
-                      <p className="text-xs text-neutral-600">{p.nim}</p>
-                    </div>
-                    <span className="text-sm font-bold text-neutral-900">
-                      {p.skorTotal}
-                      <span className="font-normal text-neutral-600">/100</span>
-                    </span>
-                  </div>
-                  <p className="text-[13px] leading-relaxed text-neutral-700">{p.judul}</p>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <StatusBadge status={p.rekomendasi} />
-                    <span className={`text-xs ${KEPUTUSAN_STYLE[p.keputusan].className}`}>
-                      Keputusan: {KEPUTUSAN_STYLE[p.keputusan].label}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="hidden overflow-x-auto rounded-xl border border-neutral-200 bg-white md:block">
-              <table className="w-full min-w-[720px] text-left text-sm">
-                <thead className="bg-neutral-50">
-                  <tr>
-                    {KOLOM_TABEL.map((kolom) => (
-                      <th
-                        key={kolom}
-                        scope="col"
-                        className="border-b border-neutral-200 px-4 py-3 text-xs font-semibold text-neutral-600"
-                      >
-                        {kolom}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {daftar.map((p) => (
-                    <tr key={p.id}>
-                      <td className="px-4 py-3.5 align-top">
-                        <p className="font-semibold text-neutral-900">{p.namaMahasiswa}</p>
-                        <p className="text-xs text-neutral-600">{p.nim}</p>
-                      </td>
-                      <td className="max-w-sm px-4 py-3.5 align-top text-neutral-700">{p.judul}</td>
-                      <td className="px-4 py-3.5 align-top font-semibold text-neutral-900">{p.skorTotal}</td>
-                      <td className="px-4 py-3.5 align-top">
-                        <StatusBadge status={p.rekomendasi} />
-                      </td>
-                      <td className={`px-4 py-3.5 align-top ${KEPUTUSAN_STYLE[p.keputusan].className}`}>
-                        {KEPUTUSAN_STYLE[p.keputusan].label}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="terbaru-title" className="text-lg font-semibold text-neutral-900">
+            Pengajuan Terbaru
+          </h2>
+          <Link
+            href="/pengajuan"
+            className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline"
+          >
+            Lihat semua
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+        <Suspense fallback={<KerangkaDaftar />}>
+          <DaftarTerbaru />
+        </Suspense>
       </section>
 
       <section id="panduan" aria-labelledby="panduan-title" className="flex flex-col gap-4">

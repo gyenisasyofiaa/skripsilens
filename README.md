@@ -1,3 +1,29 @@
+# SkripsiLens
+
+## Menjalankan setelah menarik perubahan terbaru
+
+Jalankan berurutan setiap kali ada perubahan di `prisma/schema.prisma` (hentikan dulu `npm run dev`):
+
+```bash
+npm install
+npx prisma migrate deploy   # terapkan migrasi baru ke database
+npx prisma generate         # perbarui Prisma Client (mencegah error "Prisma Client usang")
+npm run db:seed             # membuat akun awal jika belum ada
+npm run dev
+```
+
+Akun awal dari seed (ganti password di menu **Akun saya** setelah masuk):
+
+| Peran | Email | Password |
+| --- | --- | --- |
+| Admin Prodi | `admin@skripsilens.local` | `SkripsiLens2026` |
+| Kaprodi | `kaprodi@skripsilens.local` | `SkripsiLens2026` |
+
+Password awal bisa diganti lewat variabel `SEED_PASSWORD` di `.env.local` sebelum menjalankan seed.
+Fitur keamanan dan fitur standar dijelaskan di [docs/keamanan-dan-fitur-standar.md](docs/keamanan-dan-fitur-standar.md).
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

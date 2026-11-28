@@ -1,9 +1,9 @@
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { StatusRekomendasi } from "@/types/analisis";
+import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 
 const STATUS_STYLE: Record<
-  StatusRekomendasi,
+  StatusRekomendasiAkhir,
   { label: string; icon: LucideIcon; className: string }
 > = {
   DITERIMA: {
@@ -11,8 +11,8 @@ const STATUS_STYLE: Record<
     icon: CircleCheck,
     className: "bg-green-100 text-green-800",
   },
-  TIDAK_SINKRON: {
-    label: "TIDAK SINKRON",
+  PERLU_REVISI: {
+    label: "PERLU REVISI",
     icon: TriangleAlert,
     className: "bg-amber-100 text-amber-800",
   },
@@ -24,7 +24,7 @@ const STATUS_STYLE: Record<
 };
 
 type StatusBadgeProps = {
-  status: StatusRekomendasi;
+  status: StatusRekomendasiAkhir;
 };
 
 export default function StatusBadge({ status }: StatusBadgeProps) {
