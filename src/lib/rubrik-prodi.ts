@@ -190,15 +190,16 @@ function jaccard(a: string[], b: string[]) {
   return irisan / (sa.size + sb.size - irisan);
 }
 
-const AMBANG_IDENTIK = 0.8;
-const AMBANG_SANGAT_MIRIP = 0.5;
-const AMBANG_SANGAT_MIRIP_METODE_SAMA = 0.35;
+/** Ambang kemiripan (0–1). Nilai bawaan bisa ditimpa dari parameter fakta F1/F2 di Basis Aturan. */
+export type AmbangDuplikasi = { identik: number; sangatMirip: number; sangatMiripMetodeSama: number };
+
+export const AMBANG_DUPLIKASI_BAWAAN: AmbangDuplikasi = { identik: 0.8, sangatMirip: 0.5, sangatMiripMetodeSama: 0.35 };
 const AMBANG_SERUPA = 0.25;
 
 /**
  * Membandingkan judul dengan judul terdahulu dan mengembalikan yang paling mirip.
- * IDENTIK: metode dan objek sama, atau kemiripan kata ≥ 80% (judul dianggap sudah pernah diteliti).
- * SANGAT_MIRIP: kemiripan ≥ 50%, atau ≥ 35% dengan metode yang sama.
+ * IDENTIK: metode dan objek sama, atau kemiripan kata ≥ ambang identik (bawaan 80%).
+ * SANGAT_MIRIP: kemiripan ≥ ambang sangat mirip (bawaan 50%), atau ≥ 35% dengan metode yang sama.
  * SERUPA: kemiripan ≥ 25% (topik serupa, hanya informasi).
  */
 export function cekDuplikasi(
@@ -206,6 +207,7 @@ export function cekDuplikasi(
   pembanding: JudulPembanding[],
   peminatan: PeminatanAcuan[],
   maks = 5,
+  ambang: AmbangDuplikasi = AMBANG_DUPLIKASI_BAWAAN,
 ): HasilDuplikasi[] {
   const tokenJudul = token(judul);
   const metodeJudul = kataKunciMetode(judul, peminatan);
@@ -230,10 +232,10 @@ export function cekDuplikasi(
         tokenJudul.filter((t) => tokenLain.includes(t) && !kataMetode.has(t) && !metodeJudul.some((m) => m.includes(t))),
       ),
     ];
-    const identik = (metodeBersama.length > 0 && objekSama) || kemiripan >= AMBANG_IDENTIK;
+    const identik = (metodeBersama.length > 0 && objekSama) || kemiripan >= ambang.identik;
     const tingkat: TingkatKemiripan | null = identik
       ? "IDENTIK"
-      : kemiripan >= AMBANG_SANGAT_MIRIP || (metodeBersama.length > 0 && kemiripan >= AMBANG_SANGAT_MIRIP_METODE_SAMA)
+      : kemiripan >= ambang.sangatMirip || (metodeBersama.length > 0 && kemiripan >= ambang.sangatMiripMetodeSama)
         ? "SANGAT_MIRIP"
         : kemiripan >= AMBANG_SERUPA
           ? "SERUPA"
