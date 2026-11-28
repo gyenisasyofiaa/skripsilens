@@ -1,0 +1,5 @@
+Baca docs/kriteria-prodi.md. Jangan ubah kode dulu, buatkan rencana implementasi untuk:
+1. Halaman Pengaturan Syarat (khusus Kaprodi, disimpan per tahun ajaran/semester): minimal SKS total, minimal SKS peminatan, daftar mata kuliah wajib lulus (bisa tambah/hapus), wajib KRS ya/tidak, dan daftar peminatan (default Sistem Cerdas & Data Sains). Jangan hardcode angka syarat di kode.
+2. Impor CSV/Excel data akademik per semester (Nomor BP, SKS, status KP, nilai mata kuliah wajib, SKS peminatan, KRS). Data ini otomatis mengisi checklist syarat di detail proposal berdasarkan pengaturan yang berlaku, Kaprodi tetap bisa koreksi manual, dan proposal tidak bisa DISETUJUI jika syarat belum lengkap.
+3. Rubrik penilaian: kelengkapan formula judul (metode + tujuan + objek + sumber data), kesesuaian peminatan, sinkron judul-isi per subbab Bab 1 (1.1 Latar Belakang, 1.2 Perumusan Masalah, 1.3 Hipotesis, 1.4 Batasan, 1.5 Tujuan, 1.6 Manfaat), dan cek duplikasi judul.
+Tunjukkan rencana dan perubahan skema Prisma dulu sebelum coding.
