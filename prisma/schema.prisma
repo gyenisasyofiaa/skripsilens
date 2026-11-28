@@ -107,6 +107,7 @@ model Pengajuan {
   skorKriteria  SkorKriteria[]
   keputusan     Keputusan?
   koreksiSyarat KoreksiSyarat[]
+  inferensi     HasilInferensi?
   ajuan         Ajuan             @relation(fields: [ajuanId], references: [id], onDelete: Cascade)
 
   @@index([dibuatPada])
@@ -261,9 +262,10 @@ model Pengguna {
   dibuatPada     DateTime  @default(now())
   diperbaruiPada DateTime  @updatedAt
 
-  sesi       Sesi[]
-  tokenReset TokenResetPassword[]
-  keputusan  Keputusan[]
+  sesi        Sesi[]
+  tokenReset  TokenResetPassword[]
+  keputusan   Keputusan[]
+  versiAturan VersiBasisAturan[]
 
   @@map("pengguna")
 }
@@ -293,4 +295,99 @@ model TokenResetPassword {
 
   @@index([penggunaId])
   @@map("token_reset_password")
+}
+
+// ===== Sistem pakar rekomendasi ACC judul (forward chaining) =====
+
+/// DASAR = fakta dari modul NLP, ANTARA = hasil aturan tahap 1, TUJUAN = kesimpulan akhir.
+enum JenisFakta {
+  DASAR
+  ANTARA
+  TUJUAN
+}
+
+enum HasilPakar {
+  DITERIMA
+  PERLU_REVISI
+  DITOLAK
+}
+
+/// Fakta (premis) basis pengetahuan: F1..F13 (dasar), H1..H8 (antara), G1..G3 (tujuan).
+model Fakta {
+  id        String      @id @default(uuid())
+  kode      String      @unique
+  jenis     JenisFakta
+  deskripsi String
+  urutan    Int         @default(0)
+  /// Ambang yang bisa diubah Kaprodi, misal {"minSkor": 75}. Hanya untuk fakta dasar tertentu.
+  parameter Json        @default("{}")
+  /// Diisi untuk fakta tujuan.
+  hasil     HasilPakar?
+
+  premisDi    PremisAturan[]
+  konsekuenDi Aturan[]
+
+  @@map("fakta")
+}
+
+/// Aturan IF premis (digabung DAN) THEN konsekuen.
+model Aturan {
+  id          String  @id @default(uuid())
+  kode        String  @unique
+  urutan      Int
+  konsekuenId String
+  /// Alasan yang dibaca Kaprodi saat aturan ini aktif.
+  penjelasan  String
+  aktif       Boolean @default(true)
+
+  konsekuen Fakta          @relation(fields: [konsekuenId], references: [id])
+  premis    PremisAturan[]
+
+  @@index([urutan])
+  @@map("aturan")
+}
+
+model PremisAturan {
+  aturanId String
+  faktaId  String
+
+  aturan Aturan @relation(fields: [aturanId], references: [id], onDelete: Cascade)
+  fakta  Fakta  @relation(fields: [faktaId], references: [id])
+
+  @@id([aturanId, faktaId])
+  @@map("premis_aturan")
+}
+
+/// Salinan basis aturan setiap kali disimpan, agar hasil inferensi lama tetap bisa dijelaskan.
+model VersiBasisAturan {
+  id           String   @id @default(uuid())
+  nomor        Int      @unique
+  /// Salinan lengkap fakta dan aturan saat versi ini dibuat.
+  isi          Json
+  catatan      String?
+  dibuatOlehId String?
+  dibuatPada   DateTime @default(now())
+
+  dibuatOleh Pengguna?        @relation(fields: [dibuatOlehId], references: [id], onDelete: SetNull)
+  inferensi  HasilInferensi[]
+
+  @@map("versi_basis_aturan")
+}
+
+/// Hasil forward chaining untuk satu judul beserta jejak penalarannya.
+model HasilInferensi {
+  id             String     @id @default(uuid())
+  pengajuanId    String     @unique
+  versiId        String
+  kesimpulan     HasilPakar
+  /// Fakta dasar beserta nilai aslinya: [{kode, benar, nilai}].
+  faktaAwal      Json
+  /// Langkah per iterasi: [{iterasi, aturan, premis[], konsekuen}].
+  langkah        Json
+  dijalankanPada DateTime   @default(now())
+
+  pengajuan Pengajuan        @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  versi     VersiBasisAturan @relation(fields: [versiId], references: [id])
+
+  @@map("hasil_inferensi")
 }
