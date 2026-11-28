@@ -68,6 +68,10 @@ model Pengajuan {
   modelVersi     String?
   promptVersi    String?
   pengaturanId   String?
+  /// Nomor pengajuan saat ini: 1 = pengajuan pertama, 2 = revisi ke-1, dst.
+  versiKe        Int                @default(1)
+  /// Waktu versi saat ini diunggah (dibuatPada tetap tanggal pengajuan pertama).
+  versiDiajukanPada DateTime        @default(now())
   dibuatPada     DateTime           @default(now())
   diperbaruiPada DateTime           @updatedAt
 
@@ -76,6 +80,7 @@ model Pengajuan {
   skorKriteria  SkorKriteria[]
   keputusan     Keputusan?
   koreksiSyarat KoreksiSyarat[]
+  riwayatVersi  VersiPengajuan[]
 
   @@index([dibuatPada])
   @@map("pengajuan")
@@ -123,6 +128,36 @@ model Keputusan {
   diputuskanOleh Pengguna? @relation(fields: [diputuskanOlehId], references: [id], onDelete: SetNull)
 
   @@map("keputusan")
+}
+
+/// Arsip versi lama sebuah pengajuan. Dibuat saat mahasiswa mengunggah revisi setelah
+/// keputusan REVISI: data versi saat ini disalin ke sini, lalu baris `pengajuan` (id tetap)
+/// diisi dokumen baru dan dinilai ulang. Versi terbaru selalu ada di tabel `pengajuan`.
+model VersiPengajuan {
+  id                 String             @id @default(uuid())
+  pengajuanId        String
+  versiKe            Int
+  judul              String
+  pembimbing         String?
+  namaFile           String
+  pathFile           String
+  cakupan            CakupanDokumen?
+  skorTotal          Int?
+  rekomendasi        StatusRekomendasi?
+  /// Salinan skor per kriteria: [{ kode, nama, bobot, skor, dinilai, saran }].
+  skorKriteria       Json               @default("[]")
+  modelVersi         String?
+  keputusan          JenisKeputusan?
+  catatan            String?
+  diputuskanPada     DateTime?
+  diputuskanOlehNama String?
+  diajukanPada       DateTime
+  diarsipkanPada     DateTime           @default(now())
+
+  pengajuan Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+
+  @@unique([pengajuanId, versiKe])
+  @@map("versi_pengajuan")
 }
 
 /// Syarat pengajuan judul untuk satu periode (tahun ajaran + semester).

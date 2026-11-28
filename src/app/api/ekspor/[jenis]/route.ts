@@ -13,6 +13,7 @@ const KOLOM_PENGAJUAN: KolomEkspor<BarisPengajuan>[] = [
   { judul: "Nama mahasiswa", nilai: (b) => b.namaMahasiswa, lebar: 26 },
   { judul: "NIM", nilai: (b) => b.nim, lebar: 14 },
   { judul: "Judul", nilai: (b) => b.judul, lebar: 70 },
+  { judul: "Pengajuan ke-", nilai: (b) => b.versiKe, lebar: 10 },
   { judul: "Calon pembimbing", nilai: (b) => b.pembimbing, lebar: 24 },
   { judul: "Status analisis", nilai: (b) => LABEL_STATUS_ANALISIS[b.statusAnalisis].label, lebar: 18 },
   { judul: "Skor sinkron judul-isi", nilai: (b) => b.skorTotal, lebar: 12 },

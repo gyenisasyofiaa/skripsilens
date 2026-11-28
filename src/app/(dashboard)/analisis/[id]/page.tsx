@@ -2,8 +2,11 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CircleCheck, CircleDashed, CircleX, FileText, Printer, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX, FileText, History, Lock, Printer, TriangleAlert, Upload } from "lucide-react";
 import FormUbahPengajuan from "@/components/pengajuan/FormUbahPengajuan";
+import FormUnggahRevisi from "@/components/pengajuan/FormUnggahRevisi";
+import RiwayatVersi, { bacaSkorArsip, type ItemVersi } from "@/components/pengajuan/RiwayatVersi";
+import { bolehDihapus, bolehDiubah, bolehUnggahRevisi, labelVersi } from "@/lib/aturan-pengajuan";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Dialog from "@/components/ui/Dialog";
 import TombolHapus from "@/components/ui/TombolHapus";
@@ -104,6 +107,9 @@ async function ambilPengajuan(id: string) {
       dibuatPada: true,
       modelVersi: true,
       promptVersi: true,
+      versiKe: true,
+      versiDiajukanPada: true,
+      riwayatVersi: { orderBy: { versiKe: "desc" } },
       bagianDokumen: { select: { kode: true, isi: true } },
       skorKriteria: {
         orderBy: { bobot: "desc" },
@@ -140,8 +146,19 @@ function Kartu({ judul, children }: { judul: string; children: React.ReactNode }
 }
 
 function AksiPengajuan({ id, p, peran }: { id: string; p: Pengajuan; peran: Peran }) {
+  const keputusan = p.keputusan?.keputusan ?? null;
   return (
     <div className="flex flex-wrap gap-2">
+      {bolehUnggahRevisi(keputusan) && punyaIzin(peran, "pengajuan:buat") && (
+        <Dialog
+          judul={`Unggah revisi (pengajuan ke-${p.versiKe + 1})`}
+          label="Unggah revisi"
+          tampilan="utama"
+          ikon={<Upload className="size-4" aria-hidden="true" />}
+        >
+          <FormUnggahRevisi id={id} judul={p.judul} versiBerikut={p.versiKe + 1} catatanKaprodi={p.keputusan?.catatan ?? null} />
+        </Dialog>
+      )}
       {p.statusAnalisis === "SELESAI" && (
         <Link
           href={`/analisis/${id}/cetak`}
@@ -152,12 +169,18 @@ function AksiPengajuan({ id, p, peran }: { id: string; p: Pengajuan; peran: Pera
           Cetak / PDF
         </Link>
       )}
-      {punyaIzin(peran, "pengajuan:ubah") && (
+      {punyaIzin(peran, "pengajuan:ubah") && bolehDiubah(keputusan) && (
         <Dialog judul="Ubah data pengajuan" label="Ubah data" tampilan="tombol">
           <FormUbahPengajuan id={id} nama={p.namaMahasiswa} nim={p.nim} pembimbing={p.pembimbing} judul={p.judul} />
         </Dialog>
       )}
-      {punyaIzin(peran, "pengajuan:hapus") && (
+      {!bolehDiubah(keputusan) && (
+        <span className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-neutral-100 px-3 text-[13px] text-neutral-700">
+          <Lock className="size-4" aria-hidden="true" />
+          Sudah disetujui, data dikunci
+        </span>
+      )}
+      {punyaIzin(peran, "pengajuan:hapus") && bolehDihapus(p) && (
         <TombolHapus
           aksi={hapusPengajuan}
           data={{ id, kembali: "1" }}
@@ -180,17 +203,25 @@ function InfoPengajuan({ p }: { p: Pengajuan }) {
   const info = [
     { label: "Mahasiswa", nilai: `${p.namaMahasiswa} · ${p.nim}` },
     { label: "Calon pembimbing", nilai: p.pembimbing ?? "—" },
-    { label: "Diajukan", nilai: formatTanggal.format(p.dibuatPada) },
+    p.versiKe > 1
+      ? { label: `Pengajuan ke-${p.versiKe} diunggah`, nilai: formatTanggal.format(p.versiDiajukanPada) }
+      : { label: "Diajukan", nilai: formatTanggal.format(p.dibuatPada) },
   ];
 
   return (
     <header className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <span
-          className={`inline-flex self-start rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}
-        >
-          {status.label}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>
+            {status.label}
+          </span>
+          {p.versiKe > 1 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-800">
+              <History className="size-3.5" aria-hidden="true" />
+              Pengajuan ke-{p.versiKe} · {labelVersi(p.versiKe)}
+            </span>
+          )}
+        </div>
         <h1 className="max-w-4xl text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">{p.judul}</h1>
       </div>
 
@@ -611,8 +642,41 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
     ambilJudulPembanding(id),
     prisma.judulTerdahulu.count(),
   ]);
+  // Pembanding duplikasi tidak memuat pengajuan ini sendiri maupun versi lamanya (arsip
+  // versi ada di tabel terpisah), jadi judul revisi tidak dianggap duplikat dirinya sendiri.
   const duplikasi = cekDuplikasi(p.judul, pembanding, peminatan);
   const identik = duplikasi.find((d) => d.identik);
+  const versi: ItemVersi[] = [
+    {
+      versiKe: p.versiKe,
+      saatIni: true,
+      judul: p.judul,
+      namaFile: p.namaFile,
+      diajukanPada: p.versiDiajukanPada,
+      skorTotal: p.skorTotal,
+      rekomendasi: p.rekomendasi,
+      skorKriteria: p.skorKriteria,
+      keputusan: p.keputusan?.keputusan ?? "MENUNGGU",
+      catatan: p.keputusan?.catatan ?? null,
+      diputuskanPada: p.keputusan?.diputuskanPada ?? null,
+      diputuskanOleh: p.keputusan?.diputuskanOleh?.nama ?? null,
+    },
+    ...p.riwayatVersi.map((v): ItemVersi => ({
+      versiKe: v.versiKe,
+      saatIni: false,
+      judul: v.judul,
+      namaFile: v.namaFile,
+      diajukanPada: v.diajukanPada,
+      skorTotal: v.skorTotal,
+      rekomendasi: v.rekomendasi,
+      skorKriteria: bacaSkorArsip(v.skorKriteria),
+      keputusan: v.keputusan ?? "MENUNGGU",
+      catatan: v.catatan,
+      diputuskanPada: v.diputuskanPada,
+      diputuskanOleh: v.diputuskanOlehNama,
+    })),
+  ];
+  const menungguRevisi = p.keputusan?.keputusan === "REVISI";
 
   return (
     <div className="flex flex-col gap-7">
@@ -629,9 +693,19 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
           </span>
         </p>
       )}
+      {menungguRevisi && (
+        <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <History className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Menunggu revisi dari mahasiswa.</span> Setelah mahasiswa menyerahkan perbaikan,
+            klik <strong>Unggah revisi</strong>. Pengajuan ini tetap sama, dan versi sekarang masuk ke Riwayat pengajuan.
+          </span>
+        </p>
+      )}
       {(p.statusAnalisis === "MENUNGGU" || p.statusAnalisis === "DIPROSES") && <MuatUlangOtomatis />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
+          {versi.length > 1 && <RiwayatVersi versi={versi} />}
           <KartuRiwayat
             duplikasi={duplikasi}
             jumlahRepository={jumlahRepository}

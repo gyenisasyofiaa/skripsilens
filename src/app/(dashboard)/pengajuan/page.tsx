@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, FilePlus } from "lucide-react";
+import { ChevronRight, FilePlus, History, Lock } from "lucide-react";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import { KotakCari, PilihFilter, PilihTanggal, ResetFilter } from "@/components/daftar/KontrolDaftar";
 import Paginasi from "@/components/daftar/Paginasi";
@@ -11,6 +11,7 @@ import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Dialog from "@/components/ui/Dialog";
 import KeadaanKosong from "@/components/ui/KeadaanKosong";
 import TombolHapus from "@/components/ui/TombolHapus";
+import { bolehDihapus, bolehDiubah, labelVersi } from "@/lib/aturan-pengajuan";
 import { rapikanParam } from "@/lib/daftar";
 import { punyaIzin } from "@/lib/izin";
 import { LABEL_KEPUTUSAN, LABEL_STATUS_ANALISIS, formatTanggalPendek } from "@/lib/label";
@@ -22,12 +23,23 @@ import { hapusPengajuan } from "./actions";
 export const metadata: Metadata = { title: "Daftar Pengajuan" };
 
 function Aksi({ p, bolehHapus }: { p: BarisPengajuan; bolehHapus: boolean }) {
+  const keputusan = p.keputusan === "MENUNGGU" ? null : p.keputusan;
   return (
     <div className="flex items-center gap-0.5">
-      <Dialog judul="Ubah data pengajuan" label={`Ubah data ${p.namaMahasiswa}`}>
-        <FormUbahPengajuan id={p.id} nama={p.namaMahasiswa} nim={p.nim} pembimbing={p.pembimbing} judul={p.judul} />
-      </Dialog>
-      {bolehHapus && (
+      {bolehDiubah(keputusan) ? (
+        <Dialog judul="Ubah data pengajuan" label={`Ubah data ${p.namaMahasiswa}`}>
+          <FormUbahPengajuan id={p.id} nama={p.namaMahasiswa} nim={p.nim} pembimbing={p.pembimbing} judul={p.judul} />
+        </Dialog>
+      ) : (
+        <span
+          title="Sudah disetujui, data dikunci"
+          aria-label="Sudah disetujui, data dikunci"
+          className="flex size-9 items-center justify-center text-neutral-400"
+        >
+          <Lock className="size-4" aria-hidden="true" />
+        </span>
+      )}
+      {bolehHapus && bolehDihapus({ keputusan, versiKe: p.versiKe }) && (
         <TombolHapus
           aksi={hapusPengajuan}
           data={{ id: p.id }}
@@ -41,6 +53,16 @@ function Aksi({ p, bolehHapus }: { p: BarisPengajuan; bolehHapus: boolean }) {
         />
       )}
     </div>
+  );
+}
+
+function BadgeVersi({ versiKe }: { versiKe: number }) {
+  if (versiKe <= 1) return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">
+      <History className="size-3" aria-hidden="true" />
+      {labelVersi(versiKe)}
+    </span>
   );
 }
 
@@ -106,7 +128,10 @@ async function Tabel({ searchParams }: { searchParams: PageProps<"/pengajuan">["
               <li key={d.id} className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-2">
                   <Link href={`/analisis/${d.id}`} className="min-w-0">
-                    <p className="text-sm font-semibold text-neutral-900">{d.namaMahasiswa}</p>
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-neutral-900">
+                      {d.namaMahasiswa}
+                      <BadgeVersi versiKe={d.versiKe} />
+                    </p>
                     <p className="text-xs text-neutral-600">
                       {d.nim} · {formatTanggalPendek.format(d.dibuatPada)}
                     </p>
@@ -144,6 +169,11 @@ async function Tabel({ searchParams }: { searchParams: PageProps<"/pengajuan">["
                         {d.namaMahasiswa}
                       </Link>
                       <p className="text-xs text-neutral-600">{d.nim}</p>
+                      {d.versiKe > 1 && (
+                        <div className="mt-1.5">
+                          <BadgeVersi versiKe={d.versiKe} />
+                        </div>
+                      )}
                     </td>
                     <td className="max-w-sm px-4 py-3.5 align-top text-neutral-700">
                       <Link href={`/analisis/${d.id}`} className="hover:text-brand">

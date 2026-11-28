@@ -13,6 +13,8 @@ import { ambilJudulPembanding } from "@/server/syarat/judul";
 
 export const metadata: Metadata = { title: "Laporan Hasil Penilaian" };
 
+const LABEL_KEPUTUSAN_CETAK = { DISETUJUI: "Disetujui", REVISI: "Revisi", DITOLAK: "Ditolak" } as const;
+
 function Bagian({ judul, children }: { judul: string; children: React.ReactNode }) {
   return (
     <section className="flex break-inside-avoid flex-col gap-2 border-t border-neutral-300 pt-4">
@@ -42,6 +44,7 @@ async function Laporan({ params }: { params: Promise<{ id: string }> }) {
       bagianDokumen: { select: { kode: true, isi: true } },
       skorKriteria: { orderBy: { bobot: "desc" } },
       keputusan: { include: { diputuskanOleh: { select: { nama: true } } } },
+      riwayatVersi: { orderBy: { versiKe: "asc" } },
     },
   });
   if (!p) notFound();
@@ -89,9 +92,28 @@ async function Laporan({ params }: { params: Promise<{ id: string }> }) {
             <Baris label="Judul">{p.judul}</Baris>
             <Baris label="Calon pembimbing">{p.pembimbing ?? "—"}</Baris>
             <Baris label="Tanggal diajukan">{formatTanggalWaktu.format(p.dibuatPada)} WIB</Baris>
+            {p.versiKe > 1 && (
+              <Baris label="Pengajuan ke-">
+                {p.versiKe} (diunggah {formatTanggalWaktu.format(p.versiDiajukanPada)} WIB)
+              </Baris>
+            )}
             <Baris label="Peminatan terdeteksi">{tentukanPeminatan(p.judul, latarBelakang, peminatan).terpilih ?? "Tidak cocok"}</Baris>
           </dl>
         </Bagian>
+
+        {p.riwayatVersi.length > 0 && (
+          <Bagian judul="Riwayat pengajuan sebelumnya">
+            <ol className="flex flex-col gap-1.5 text-sm">
+              {p.riwayatVersi.map((v) => (
+                <li key={v.versiKe}>
+                  <span className="font-semibold">Pengajuan ke-{v.versiKe}</span> ({formatTanggalWaktu.format(v.diajukanPada)}):{" "}
+                  {v.judul}. Skor {v.skorTotal ?? "—"}/100, keputusan {v.keputusan ? LABEL_KEPUTUSAN_CETAK[v.keputusan] : "belum ada"}
+                  {v.catatan ? `. Catatan: ${v.catatan}` : ""}
+                </li>
+              ))}
+            </ol>
+          </Bagian>
+        )}
 
         <Bagian judul="Ringkasan hasil">
           {p.skorTotal !== null && p.rekomendasi && akhir ? (

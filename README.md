@@ -20,6 +20,17 @@ Akun awal dari seed (ganti password di menu **Akun saya** setelah masuk):
 | Kaprodi | `kaprodi@skripsilens.local` | `SkripsiLens2026` |
 
 Password awal bisa diganti lewat variabel `SEED_PASSWORD` di `.env.local` sebelum menjalankan seed.
+## Alur revisi pengajuan
+
+Jika keputusan Kaprodi **Revisi**, tombol **Unggah revisi** muncul di detail pengajuan. PDF perbaikan menjadi
+pengajuan ke-2, ke-3, dst. dengan **id pengajuan yang sama**. Versi lama (judul, PDF, skor, keputusan, dan catatan
+Kaprodi) disimpan di tabel `versi_pengajuan` dan tampil di kartu **Riwayat pengajuan**, lengkap dengan perbandingan skor.
+
+- Data pengajuan dikunci setelah **Disetujui**.
+- Hapus hanya untuk Admin, dan hanya untuk pengajuan yang belum pernah diputuskan (salah input).
+- Cek duplikasi tidak membandingkan judul dengan versi lama dari pengajuan yang sama.
+- Seed menambahkan contoh **Nadia Putri** dengan 2 pengajuan (ke-1 Revisi, ke-2 menunggu keputusan).
+
 Fitur keamanan dan fitur standar dijelaskan di [docs/keamanan-dan-fitur-standar.md](docs/keamanan-dan-fitur-standar.md).
 
 ---

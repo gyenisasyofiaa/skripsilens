@@ -109,6 +109,11 @@ export const skemaPengajuanBaru = z.object({
   pembimbing: teksOpsional(100, "Nama pembimbing"),
 });
 
+/** Isian unggah revisi (pengajuan ke-2, ke-3, ...). Judul boleh berubah karena akan dinilai ulang. */
+export const skemaRevisi = z.object({
+  judul: teks(10, 300, "Judul"),
+});
+
 /** Judul sengaja tidak bisa diubah: skor sinkron judul–isi dihitung dari judul yang diunggah. */
 export const skemaUbahPengajuan = z.object({
   id: z.uuid(),

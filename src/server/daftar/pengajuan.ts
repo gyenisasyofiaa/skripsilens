@@ -63,6 +63,8 @@ export type BarisPengajuan = {
   duplikat: boolean;
   keputusan: StatusKeputusan;
   catatanKeputusan: string | null;
+  /** 1 = pengajuan pertama, 2 = revisi ke-1, dst. */
+  versiKe: number;
   dibuatPada: Date;
 };
 
@@ -88,6 +90,7 @@ export async function ambilDaftarPengajuan(p: ParamDaftar, { semua = false } = {
         statusAnalisis: true,
         skorTotal: true,
         rekomendasi: true,
+        versiKe: true,
         dibuatPada: true,
         keputusan: { select: { keputusan: true, catatan: true } },
       },
