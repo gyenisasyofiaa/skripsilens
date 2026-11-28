@@ -20,7 +20,9 @@ Isi kunci API untuk penilaian sungguhan dengan Claude.
    minimal SKS total, minimal SKS peminatan, wajib KP, wajib KRS, daftar mata kuliah wajib lulus, dan
    daftar peminatan beserta kata kunci metodenya. Tidak ada angka syarat yang di-hardcode; angka seed
    (130 SKS, 15 SKS peminatan) hanya contoh dan harus disesuaikan dengan pedoman resmi.
-2. **Data Akademik** (`/data-akademik`): impor CSV per periode (templat di `public/templat/`).
+2. **Data Akademik** (`/data-akademik`): impor CSV data mahasiswa per periode (templat di `public/templat/`).
+   **Judul Terdahulu** (`/judul-terdahulu`, menu Referensi): daftar judul repository untuk cek duplikasi.
+   Bisa dicari, disaring per peminatan, ditambah satu per satu, diimpor dari CSV, dan dihapus per judul.
    Excel: *Save As → CSV*. Pemisah koma atau titik koma sama-sama didukung.
 3. **Detail pengajuan**: kartu *Syarat akademik* terisi otomatis dari data impor berdasarkan NIM/Nomor BP.
    Setiap butir bisa dikoreksi manual (Ikuti data / Terpenuhi / Belum). Keputusan **DISETUJUI** ditolak

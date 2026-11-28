@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { CircleCheck, LoaderCircle, Upload } from "lucide-react";
-import type { StateImpor } from "@/app/(dashboard)/data-akademik/actions";
+import type { StateImpor } from "@/types/impor";
 
 type FormImporProps = {
   aksi: (s: StateImpor, data: FormData) => Promise<StateImpor>;

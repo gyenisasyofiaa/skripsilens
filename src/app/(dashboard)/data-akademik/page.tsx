@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { Download } from "lucide-react";
 import FormImpor from "@/components/impor/FormImpor";
 import { prisma } from "@/server/db/client";
-import { hapusSemuaJudulTerdahulu, imporDataAkademik, imporJudulTerdahulu } from "./actions";
+import { imporDataAkademik } from "./actions";
 
 export const metadata: Metadata = {
   title: "Data Akademik",
@@ -38,16 +38,13 @@ function TautanTemplat({ href, label }: { href: string; label: string }) {
 async function IsiDataAkademik() {
   await connection();
 
-  const [periode, judulTerdahulu] = await Promise.all([
-    prisma.pengaturanSyarat.findMany({
-      orderBy: [{ tahunAjaran: "desc" }, { semester: "desc" }],
-      include: {
-        dataAkademik: { orderBy: { nomorBp: "asc" }, take: JUMLAH_PRATINJAU },
-        _count: { select: { dataAkademik: true } },
-      },
-    }),
-    prisma.judulTerdahulu.count(),
-  ]);
+  const periode = await prisma.pengaturanSyarat.findMany({
+    orderBy: [{ tahunAjaran: "desc" }, { semester: "desc" }],
+    include: {
+      dataAkademik: { orderBy: { nomorBp: "asc" }, take: JUMLAH_PRATINJAU },
+      _count: { select: { dataAkademik: true } },
+    },
+  });
 
   const aktif = periode.find((p) => p.aktif) ?? periode[0];
   const pilihan = periode.map((p) => ({
@@ -58,7 +55,7 @@ async function IsiDataAkademik() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:max-w-2xl">
         <Kartu judul="Impor data akademik mahasiswa">
           <p className="text-[13px] leading-relaxed text-neutral-600">
             Unggah sekali per semester. Data di periode itu akan diganti dengan isi file. Kolom:{" "}
@@ -75,22 +72,6 @@ async function IsiDataAkademik() {
           )}
         </Kartu>
 
-        <Kartu judul="Judul terdahulu (cek duplikasi)">
-          <p className="text-[13px] leading-relaxed text-neutral-600">
-            Daftar judul dari Repository Skripsi prodi. Judul pengajuan baru dibandingkan dengan daftar ini dan dengan
-            pengajuan lain di SkripsiLens. Kolom: <code>judul</code> (wajib), <code>peminatan, status, tahun</code>. Nama dan Nomor BP tidak diperlukan.
-          </p>
-          <p className="text-sm font-semibold text-neutral-900">{judulTerdahulu} judul tersimpan</p>
-          <TautanTemplat href="/templat/judul-terdahulu.csv" label="Unduh templat CSV" />
-          <FormImpor aksi={imporJudulTerdahulu} label="File CSV" />
-          {judulTerdahulu > 0 && (
-            <form action={hapusSemuaJudulTerdahulu}>
-              <button type="submit" className="text-xs font-medium text-red-700 hover:underline">
-                Hapus semua judul terdahulu
-              </button>
-            </form>
-          )}
-        </Kartu>
       </div>
 
       {aktif && (

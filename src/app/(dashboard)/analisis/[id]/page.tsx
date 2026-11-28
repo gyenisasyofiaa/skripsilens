@@ -437,7 +437,11 @@ function KartuRiwayat({ duplikasi, jumlahRepository, jumlahPengajuanLain }: { du
     >
       <h2 className="text-[15px] font-semibold text-neutral-900">Riwayat penelitian serupa</h2>
       <p className="text-[13px] leading-relaxed text-neutral-600">
-        Judul dibandingkan dengan {jumlahRepository} judul di repository prodi dan {jumlahPengajuanLain} pengajuan lain,
+        Judul dibandingkan dengan{" "}
+        <Link href="/judul-terdahulu" className="font-medium text-brand underline">
+          {jumlahRepository} judul terdahulu
+        </Link>{" "}
+        di repository prodi dan {jumlahPengajuanLain} pengajuan lain,
         diurutkan dari yang paling mirip.
       </p>
       <RiwayatSerupa daftar={duplikasi} jumlahRepository={jumlahRepository} />
