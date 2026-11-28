@@ -37,7 +37,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/ajua
   const pesanTolak = (putaranKe: number) =>
     putaranKe >= maksPengajuan
       ? `Batas ${maksPengajuan} kali pengajuan sudah tercapai untuk mahasiswa ini.`
-      : "Revisi hanya dapat diunggah jika status pengajuan adalah Revisi.";
+      : "Pengajuan berikutnya hanya dapat diunggah jika status pengajuan Revisi atau semua judul Ditolak.";
 
   // Cek awal sebelum menyimpan file, supaya file tidak tersimpan sia-sia.
   const awal = await prisma.ajuan.findUnique({ where: { id }, select: { status: true, putaranKe: true } });

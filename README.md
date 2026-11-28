@@ -27,13 +27,15 @@ Password awal bisa diganti lewat variabel `SEED_PASSWORD` di `.env.local` sebelu
   untuk membuka hasil analisis judul itu.
 - **Keputusan per judul.** Hanya satu judul yang boleh disetujui. Status pengajuan dihitung dari judul-judulnya:
   ada yang disetujui → Disetujui; ada yang direvisi → Revisi; semua ditolak → Ditolak.
-- **Revisi** (status Revisi): tombol **Unggah pengajuan ke-N** membuat putaran baru berisi 1–3 judul dengan
+- **Pengajuan berikutnya** (status Revisi, atau Ditolak semua): tombol **Unggah pengajuan ke-N** membuat putaran baru berisi 1–3 judul dengan
   **id pengajuan yang sama**. Judul putaran lama tetap bisa dibuka (hanya-baca) di **Riwayat pengajuan**.
 - Batas **3 kali pengajuan** dan **3 judul per pengajuan** bisa diubah di Pengaturan Syarat.
 - Data dikunci setelah disetujui. Hapus hanya untuk Admin, dan hanya untuk pengajuan yang belum pernah diputuskan.
 - Cek duplikasi tidak membandingkan judul dengan judul lain dari pengajuan yang sama (termasuk putaran lama).
 - Struktur data: tabel `ajuan` = pengajuan per mahasiswa; tabel `pengajuan` = satu judul beserta analisisnya.
 - Seed menambahkan contoh **Nadia Putri**: pengajuan ke-1 (2 judul: Revisi dan Ditolak) dan pengajuan ke-2 (2 judul).
+  Contoh **Rafi Pratama**: pengajuan ke-1 berisi 3 judul yang semuanya ditolak, lalu pengajuan ke-2 berisi 3 judul baru
+  (2 ditolak, 1 disetujui, sehingga pengajuan terkunci).
 
 Fitur keamanan dan fitur standar dijelaskan di [docs/keamanan-dan-fitur-standar.md](docs/keamanan-dan-fitur-standar.md).
 

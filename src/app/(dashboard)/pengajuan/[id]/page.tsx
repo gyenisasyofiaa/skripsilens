@@ -224,7 +224,7 @@ async function DetailAjuan({ params }: { params: Promise<{ id: string }> }) {
   const status = (a.status ?? "MENUNGGU") as StatusKeputusan;
   const adaKeputusan = a.judul.some((j) => j.keputusan);
   const bolehRevisi = bolehUnggahRevisi(a.status, a.putaranKe, maksPengajuan);
-  const batasTercapai = a.status === "REVISI" && !bolehRevisi;
+  const batasTercapai = (a.status === "REVISI" || a.status === "DITOLAK") && !bolehRevisi;
   const sedangDianalisis = aktif.some((j) => j.statusAnalisis === "MENUNGGU" || j.statusAnalisis === "DIPROSES");
 
   return (
@@ -298,6 +298,16 @@ async function DetailAjuan({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </div>
 
+      {a.status === "DITOLAK" && bolehRevisi && (
+        <p className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <History className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Semua judul ditolak.</span> Mahasiswa boleh mengajukan judul baru. Klik{" "}
+            <strong>Unggah pengajuan ke-{a.putaranKe + 1}</strong> (boleh 1–3 judul). Pengajuan ini tetap sama, dan judul yang
+            ditolak masuk ke Riwayat pengajuan.
+          </span>
+        </p>
+      )}
       {a.status === "REVISI" && bolehRevisi && (
         <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <History className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -312,8 +322,8 @@ async function DetailAjuan({ params }: { params: Promise<{ id: string }> }) {
         <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            <span className="font-semibold">Batas {maksPengajuan} kali pengajuan sudah tercapai.</span> Revisi tidak dapat diunggah lagi.
-            Tetapkan keputusan akhir (Disetujui atau Ditolak) pada judul di bawah.
+            <span className="font-semibold">Batas {maksPengajuan} kali pengajuan sudah tercapai.</span> Pengajuan baru tidak dapat diunggah lagi.
+            {a.status === "REVISI" && " Tetapkan keputusan akhir (Disetujui atau Ditolak) pada judul di bawah."}
           </span>
         </p>
       )}

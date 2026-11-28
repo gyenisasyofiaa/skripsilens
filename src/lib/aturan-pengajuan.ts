@@ -31,9 +31,12 @@ export function bolehDihapus(adaKeputusan: boolean) {
   return !adaKeputusan;
 }
 
-/** Unggah revisi hanya bila status pengajuan Revisi dan batas pengajuan belum tercapai. */
+/**
+ * Pengajuan berikutnya boleh diunggah bila status pengajuan Revisi, atau semua judul Ditolak
+ * (mahasiswa mengajukan judul baru), selama batas jumlah pengajuan belum tercapai.
+ */
 export function bolehUnggahRevisi(status: JenisKeputusan | null | undefined, putaranKe: number, maks = MAKS_PENGAJUAN_DEFAULT) {
-  return status === "REVISI" && putaranKe < maks;
+  return (status === "REVISI" || status === "DITOLAK") && putaranKe < maks;
 }
 
 export function labelPutaran(putaranKe: number) {

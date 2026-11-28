@@ -50,7 +50,7 @@ async function HalamanRevisi({ params }: { params: Promise<{ id: string }> }) {
           Unggah pengajuan ke-{berikut} · {a.namaMahasiswa}
         </h1>
         <p className="max-w-3xl text-[15px] leading-relaxed text-neutral-600">
-          Masukkan 1 sampai {maksJudul} judul hasil perbaikan, masing-masing dengan Bab 1-nya. Id pengajuan tetap sama, dan
+          Masukkan 1 sampai {maksJudul} judul (hasil perbaikan atau judul baru), masing-masing dengan Bab 1-nya. Id pengajuan tetap sama, dan
           judul pengajuan ke-{a.putaranKe} tetap bisa dilihat di Riwayat pengajuan. Ini pengajuan ke-{berikut} dari maksimal{" "}
           {maksPengajuan}.
         </p>
@@ -75,7 +75,7 @@ async function HalamanRevisi({ params }: { params: Promise<{ id: string }> }) {
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {a.putaranKe >= maksPengajuan
             ? `Batas ${maksPengajuan} kali pengajuan sudah tercapai.`
-            : "Revisi hanya dapat diunggah jika status pengajuan adalah Revisi."}{" "}
+            : "Pengajuan berikutnya hanya dapat diunggah jika status pengajuan Revisi atau semua judul Ditolak."}{" "}
           <Link href={`/pengajuan/${id}`} className="font-semibold underline">
             Kembali ke pengajuan
           </Link>

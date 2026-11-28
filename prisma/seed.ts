@@ -122,6 +122,107 @@ const PUTARAN_CONTOH: Record<string, { hariLalu: number; judul: JudulContoh[] }[
   ],
 };
 
+/**
+ * Contoh mahasiswa yang semua judulnya ditolak di pengajuan ke-1, lalu mengajukan 3 judul baru
+ * di pengajuan ke-2: 2 ditolak dan 1 disetujui, sehingga pengajuan terkunci.
+ */
+const MAHASISWA_TAMBAHAN: { namaMahasiswa: string; nim: string; putaran: { hariLalu: number; judul: JudulContoh[] }[] }[] = [
+  {
+    namaMahasiswa: "Rafi Pratama",
+    nim: "2101081",
+    putaran: [
+      {
+        hariLalu: 30,
+        judul: [
+        {
+          judul: "Sistem Informasi Penjualan Berbasis Web pada Toko Sinar Jaya",
+          file: "03-ditolak-tidak-relevan.pdf",
+          cakupan: "BAB1_LENGKAP",
+          skorTotal: 45,
+          rekomendasi: "DITOLAK",
+          keputusan: { jenis: "DITOLAK", hariLalu: 27, catatan: "Topik sistem informasi penjualan sudah sangat banyak diteliti di prodi dan tidak ada kebaruan. Ajukan topik lain." },
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 40, saran: "Latar belakang belum menjelaskan masalah penjualan di Toko Sinar Jaya." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 60, saran: "Objek disebut, tetapi lokasinya belum jelas." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 35, saran: "Metode pengembangan sistem belum disebutkan." },
+          ],
+        },
+        {
+          judul: "Aplikasi Absensi Karyawan Berbasis Android",
+          file: "02-tidak-sinkron.pdf",
+          cakupan: "BAB1_LENGKAP",
+          skorTotal: 38,
+          rekomendasi: "DITOLAK",
+          keputusan: { jenis: "DITOLAK", hariLalu: 27, catatan: "Formula judul belum lengkap karena objek dan lokasi penelitian tidak disebutkan, dan latar belakang tidak membahas masalah absensi." },
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 30, saran: "Latar belakang membahas topik lain, bukan absensi karyawan." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 20, saran: "Objek dan lokasi penelitian tidak ada di judul." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 45, saran: "Metode belum dijelaskan." },
+          ],
+        },
+        {
+          judul: "Analisis Sentimen Ulasan Aplikasi Mobile JKN Menggunakan Algoritma Naive Bayes",
+          file: "05-selaras-sentimen.pdf",
+          cakupan: "BAB1_LENGKAP",
+          skorTotal: 74,
+          rekomendasi: "TIDAK_SINKRON",
+          keputusan: { jenis: "DITOLAK", hariLalu: 27, catatan: "Judul hampir sama dengan judul mahasiswa lain yang sudah diajukan (analisis sentimen Mobile JKN dengan Naive Bayes). Cari objek atau masalah yang berbeda." },
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 78, saran: "Latar belakang sudah membahas ulasan aplikasi Mobile JKN." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 80, saran: "Objek konsisten." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 70, saran: "Naive Bayes sesuai untuk klasifikasi sentimen." },
+          ],
+        },
+        ],
+      },
+      {
+        hariLalu: 10,
+        judul: [
+        {
+          judul: "Klasifikasi Tingkat Kematangan Buah Sawit Menggunakan Algoritma K-Nearest Neighbor Berdasarkan Citra Digital pada PT Sawit Makmur Pasaman",
+          file: "04-tidak-sinkron-metode.pdf",
+          cakupan: "BAB1_LENGKAP",
+          skorTotal: 66,
+          rekomendasi: "TIDAK_SINKRON",
+          keputusan: { jenis: "DITOLAK", hariLalu: 7, catatan: "Data citra buah sawit belum tersedia dan belum ada izin dari perusahaan, sehingga penelitian berisiko tidak selesai tepat waktu." },
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 70, saran: "Latar belakang sudah membahas kematangan buah sawit." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 85, saran: "Objek dan lokasi konsisten." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 48, saran: "Bab 1 menyebut metode lain, bukan K-Nearest Neighbor." },
+          ],
+        },
+        {
+          judul: "Prediksi Penjualan Obat Menggunakan Metode Regresi Linier Berdasarkan Data Transaksi pada Apotek Sehat Padang",
+          file: "01-selaras.pdf",
+          cakupan: "BAB1_LENGKAP",
+          skorTotal: 86,
+          rekomendasi: "DITERIMA",
+          keputusan: { jenis: "DISETUJUI", hariLalu: 7, catatan: "Judul jelas, data transaksi tersedia, dan Bab 1 sinkron dengan judul. Lanjutkan ke penyusunan proposal." },
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 88, saran: "Latar belakang sudah fokus pada prediksi penjualan obat." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 90, saran: "Objek dan lokasi konsisten." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 84, saran: "Regresi linier sesuai untuk prediksi dari data transaksi." },
+          ],
+        },
+        {
+          judul: "Sistem Pakar Diagnosa Kerusakan Sepeda Motor Menggunakan Metode Forward Chaining pada Bengkel Maju Motor Padang",
+          file: "06-latar-belakang-selaras.pdf",
+          cakupan: "LATAR_BELAKANG",
+          skorTotal: 80,
+          rekomendasi: "DITERIMA",
+          keputusan: { jenis: "DITOLAK", hariLalu: 7, catatan: "Hanya satu judul yang dapat disetujui. Judul 2 dipilih karena datanya paling siap." },
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 82, saran: "Latar belakang sudah membahas diagnosa kerusakan sepeda motor." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 85, saran: "Objek dan lokasi konsisten." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 78, saran: "Forward chaining sesuai untuk sistem pakar." },
+          ],
+        },
+        ],
+      },
+    ],
+  },
+];
+
 // Sama dengan src/server/auth/password.ts (file itu memakai "server-only", jadi tidak bisa diimpor di sini).
 async function hashPassword(password: string) {
   const salt = randomBytes(16);
@@ -167,13 +268,13 @@ async function main() {
     const kaprodi = await prisma.pengguna.findFirst({ where: { peran: "KAPRODI" }, select: { id: true } });
     let jumlahDibuat = 0;
 
+    const antrian: { namaMahasiswa: string; nim: string; putaran: { hariLalu: number; judul: JudulContoh[] }[] }[] = [];
     for (const item of manifest) {
       const hasil = HASIL_CONTOH[item.nim];
       if (!hasil) {
         console.warn(`Dilewati: ${item.file} (hasil contoh untuk NIM ${item.nim} tidak ada).`);
         continue;
       }
-      const identitas = { namaMahasiswa: item.namaMahasiswa, nim: item.nim };
       const putaran = PUTARAN_CONTOH[item.nim] ?? [
         {
           hariLalu: 0,
@@ -190,6 +291,12 @@ async function main() {
           ],
         },
       ];
+      antrian.push({ namaMahasiswa: item.namaMahasiswa, nim: item.nim, putaran });
+    }
+    antrian.push(...MAHASISWA_TAMBAHAN);
+
+    for (const { namaMahasiswa, nim, putaran } of antrian) {
+      const identitas = { namaMahasiswa, nim };
       const terakhir = putaran.length;
       const waktu = (hariLalu: number) => new Date(Date.now() - hariLalu * HARI);
 
@@ -240,7 +347,7 @@ async function main() {
 
       jumlahDibuat += 1;
       const ringkas = putaran.map((p, i) => `ke-${i + 1}: ${p.judul.length} judul`).join(", ");
-      console.log(`✓ ${item.namaMahasiswa} (${ringkas})`);
+      console.log(`✓ ${namaMahasiswa} (${ringkas})`);
     }
 
     console.log(`Selesai: ${jumlahDibuat} pengajuan contoh dibuat.`);
