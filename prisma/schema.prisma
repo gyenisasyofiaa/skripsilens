@@ -172,6 +172,8 @@ model PengaturanSyarat {
   wajibKp         Boolean  @default(true)
   wajibKrs        Boolean  @default(true)
   mataKuliahWajib String[]
+  /// Batas jumlah pengajuan per mahasiswa (pengajuan pertama + revisi).
+  maksPengajuan   Int      @default(3)
   dibuatPada      DateTime @default(now())
   diperbaruiPada  DateTime @updatedAt
 

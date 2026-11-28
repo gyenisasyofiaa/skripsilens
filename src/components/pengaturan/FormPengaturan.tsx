@@ -11,6 +11,7 @@ type NilaiAwal = {
   semester: "GANJIL" | "GENAP";
   minSksTotal: number;
   minSksPeminatan: number;
+  maksPengajuan: number;
   wajibKp: boolean;
   wajibKrs: boolean;
   mataKuliahWajib: string[];
@@ -67,6 +68,10 @@ export default function FormPengaturan({ nilaiAwal }: { nilaiAwal: NilaiAwal }) 
         <label className="flex flex-col gap-1.5">
           <span className={kelasLabel}>Minimal SKS peminatan</span>
           <input type="number" name="minSksPeminatan" min={0} max={200} defaultValue={nilaiAwal.minSksPeminatan} className={kelasInput} />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className={kelasLabel}>Maksimal pengajuan per mahasiswa</span>
+          <input type="number" name="maksPengajuan" min={1} max={10} defaultValue={nilaiAwal.maksPengajuan} className={kelasInput} />
         </label>
       </div>
 

@@ -6,7 +6,7 @@ import { CircleCheck, CircleDashed, CircleX, FileText, History, Lock, Printer, T
 import FormUbahPengajuan from "@/components/pengajuan/FormUbahPengajuan";
 import FormUnggahRevisi from "@/components/pengajuan/FormUnggahRevisi";
 import RiwayatVersi, { bacaSkorArsip, type ItemVersi } from "@/components/pengajuan/RiwayatVersi";
-import { bolehDihapus, bolehDiubah, bolehUnggahRevisi, labelVersi } from "@/lib/aturan-pengajuan";
+import { MAKS_PENGAJUAN_DEFAULT, bolehDihapus, bolehDiubah, bolehUnggahRevisi, labelVersi } from "@/lib/aturan-pengajuan";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Dialog from "@/components/ui/Dialog";
 import TombolHapus from "@/components/ui/TombolHapus";
@@ -34,7 +34,7 @@ import {
   LABEL_SINKRON,
   tentukanRekomendasiAkhir,
 } from "@/lib/rekomendasi-akhir";
-import { ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
+import { ambilPengaturanAktif, ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
 import { ambilJudulPembanding } from "@/server/syarat/judul";
 import type { StatusKeputusan } from "@/types/analisis";
 
@@ -145,11 +145,11 @@ function Kartu({ judul, children }: { judul: string; children: React.ReactNode }
   );
 }
 
-function AksiPengajuan({ id, p, peran }: { id: string; p: Pengajuan; peran: Peran }) {
+function AksiPengajuan({ id, p, peran, maks }: { id: string; p: Pengajuan; peran: Peran; maks: number }) {
   const keputusan = p.keputusan?.keputusan ?? null;
   return (
     <div className="flex flex-wrap gap-2">
-      {bolehUnggahRevisi(keputusan) && punyaIzin(peran, "pengajuan:buat") && (
+      {bolehUnggahRevisi(keputusan, p.versiKe, maks) && punyaIzin(peran, "pengajuan:buat") && (
         <Dialog
           judul={`Unggah revisi (pengajuan ke-${p.versiKe + 1})`}
           label="Unggah revisi"
@@ -636,12 +636,14 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
   // ID bukan UUID (misal URL diketik salah) langsung ke halaman 404, tanpa query ke database.
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const p = await ambilPengajuan(id);
-  const [checklist, peminatan, pembanding, jumlahRepository] = await Promise.all([
+  const [checklist, peminatan, pembanding, jumlahRepository, pengaturan] = await Promise.all([
     hitungChecklistSyarat(id),
     ambilPeminatanAktif(),
     ambilJudulPembanding(id),
     prisma.judulTerdahulu.count(),
+    ambilPengaturanAktif(),
   ]);
+  const maks = pengaturan?.maksPengajuan ?? MAKS_PENGAJUAN_DEFAULT;
   // Pembanding duplikasi tidak memuat pengajuan ini sendiri maupun versi lamanya (arsip
   // versi ada di tabel terpisah), jadi judul revisi tidak dianggap duplikat dirinya sendiri.
   const duplikasi = cekDuplikasi(p.judul, pembanding, peminatan);
@@ -676,14 +678,15 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
       diputuskanOleh: v.diputuskanOlehNama,
     })),
   ];
-  const menungguRevisi = p.keputusan?.keputusan === "REVISI";
+  const menungguRevisi = p.keputusan?.keputusan === "REVISI" && p.versiKe < maks;
+  const batasTercapai = p.keputusan?.keputusan === "REVISI" && p.versiKe >= maks;
 
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-4">
         <Breadcrumbs item={[{ label: "Daftar Pengajuan", href: "/pengajuan" }, { label: p.namaMahasiswa }]} />
         <InfoPengajuan p={p} />
-        <AksiPengajuan id={id} p={p} peran={pengguna.peran} />
+        <AksiPengajuan id={id} p={p} peran={pengguna.peran} maks={maks} />
       </div>
       {identik && (
         <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -699,6 +702,15 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
           <span>
             <span className="font-semibold">Menunggu revisi dari mahasiswa.</span> Setelah mahasiswa menyerahkan perbaikan,
             klik <strong>Unggah revisi</strong>. Pengajuan ini tetap sama, dan versi sekarang masuk ke Riwayat pengajuan.
+          </span>
+        </p>
+      )}
+      {batasTercapai && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Batas {maks} kali pengajuan sudah tercapai.</span> Revisi tidak dapat diunggah lagi.
+            Tetapkan keputusan akhir (Disetujui atau Ditolak) untuk pengajuan ini.
           </span>
         </p>
       )}

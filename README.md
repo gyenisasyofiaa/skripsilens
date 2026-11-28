@@ -26,6 +26,7 @@ Jika keputusan Kaprodi **Revisi**, tombol **Unggah revisi** muncul di detail pen
 pengajuan ke-2, ke-3, dst. dengan **id pengajuan yang sama**. Versi lama (judul, PDF, skor, keputusan, dan catatan
 Kaprodi) disimpan di tabel `versi_pengajuan` dan tampil di kartu **Riwayat pengajuan**, lengkap dengan perbandingan skor.
 
+- Maksimal **3 kali pengajuan** per mahasiswa (bisa diubah di Pengaturan Syarat). Setelah batas tercapai, tombol Unggah revisi hilang.
 - Data pengajuan dikunci setelah **Disetujui**.
 - Hapus hanya untuk Admin, dan hanya untuk pengajuan yang belum pernah diputuskan (salah input).
 - Cek duplikasi tidak membandingkan judul dengan versi lama dari pengajuan yang sama.

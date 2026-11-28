@@ -6,6 +6,7 @@ import { ekstrakTeksPdf } from "@/server/parsing/extract-text";
 import { segmentasiBab1 } from "@/server/parsing/segment";
 import { jalankanPenilaian } from "@/server/penilaian";
 import { ambilPengaturanAktif } from "@/server/syarat";
+import { MAKS_PENGAJUAN_DEFAULT } from "@/lib/aturan-pengajuan";
 import { BerkasTidakValidError, hapusFile, simpanPdf } from "@/server/storage";
 
 export const maxDuration = 300;
@@ -49,11 +50,15 @@ export async function POST(request: Request, { params }: RouteContext<"/api/anal
   // Cek awal sebelum menyimpan file, supaya file tidak tersimpan sia-sia.
   const awal = await prisma.pengajuan.findUnique({
     where: { id },
-    select: { statusAnalisis: true, keputusan: { select: { keputusan: true } } },
+    select: { versiKe: true, keputusan: { select: { keputusan: true } } },
   });
   if (!awal) return balasGalat("Pengajuan tidak ditemukan.", 404);
   if (awal.keputusan?.keputusan !== "REVISI") {
     return balasGalat("Revisi hanya dapat diunggah jika keputusan terakhir Kaprodi adalah Revisi.", 409);
+  }
+  const maks = (await ambilPengaturanAktif())?.maksPengajuan ?? MAKS_PENGAJUAN_DEFAULT;
+  if (awal.versiKe >= maks) {
+    return balasGalat(`Batas ${maks} kali pengajuan sudah tercapai untuk mahasiswa ini.`, 409);
   }
 
   let pathFile: string | null = null;
@@ -90,7 +95,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/anal
         },
       });
       // Dicek ulang di dalam transaksi agar dua unggahan bersamaan tidak membuat dua versi.
-      if (!lama || lama.keputusan?.keputusan !== "REVISI") {
+      if (!lama || lama.keputusan?.keputusan !== "REVISI" || lama.versiKe >= maks) {
         throw new RevisiDitolakError("Revisi hanya dapat diunggah jika keputusan terakhir Kaprodi adalah Revisi.");
       }
 

@@ -15,9 +15,11 @@ export function bolehDihapus(p: { keputusan: unknown; riwayatVersi: unknown[] } 
   return "versiKe" in p ? p.versiKe === 1 : p.riwayatVersi.length === 0;
 }
 
-/** Unggah revisi hanya bila keputusan terakhir Kaprodi adalah Revisi. */
-export function bolehUnggahRevisi(keputusan: JenisKeputusan | null | undefined) {
-  return keputusan === "REVISI";
+export const MAKS_PENGAJUAN_DEFAULT = 3;
+
+/** Unggah revisi hanya bila keputusan terakhir Kaprodi adalah Revisi dan batas pengajuan belum tercapai. */
+export function bolehUnggahRevisi(keputusan: JenisKeputusan | null | undefined, versiKe = 1, maks = MAKS_PENGAJUAN_DEFAULT) {
+  return keputusan === "REVISI" && versiKe < maks;
 }
 
 export function labelVersi(versiKe: number) {
