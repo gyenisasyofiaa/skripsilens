@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts && npm run pakar:jalankan",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "pakar:jalankan": "tsx --conditions=react-server scripts/inferensi-semua.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

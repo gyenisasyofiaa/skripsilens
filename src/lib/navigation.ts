@@ -1,4 +1,4 @@
-import { CircleHelp, Database, FilePlus, History, LayoutDashboard, Library, ListChecks, SlidersHorizontal, Users } from "lucide-react";
+import { BrainCircuit, CircleHelp, Database, FilePlus, History, LayoutDashboard, Library, ListChecks, SlidersHorizontal, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Izin } from "@/lib/izin";
 
@@ -38,6 +38,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Pengaturan Syarat", href: "/pengaturan", icon: SlidersHorizontal, kind: "page", izin: "pengaturan:kelola" },
       { label: "Data Akademik", href: "/data-akademik", icon: Database, kind: "page" },
     ],
+  },
+  {
+    title: "Sistem Pakar",
+    items: [{ label: "Basis Aturan", href: "/basis-aturan", icon: BrainCircuit, kind: "page", izin: "aturan:lihat" }],
   },
   {
     title: "Referensi",

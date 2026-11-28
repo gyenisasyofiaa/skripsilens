@@ -17,7 +17,7 @@ import { LABEL_SINKRON } from "@/lib/rekomendasi-akhir";
 import { ambilBatasPengajuan } from "@/server/ajuan";
 import { wajibIzin } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
-import { hitungRekomendasiAkhir } from "@/server/penilaian/rekomendasi";
+import { hitungRekomendasiAkhir } from "@/server/pakar/rekomendasi";
 import type { StatusKeputusan } from "@/types/analisis";
 
 export const metadata: Metadata = { title: "Detail Pengajuan" };

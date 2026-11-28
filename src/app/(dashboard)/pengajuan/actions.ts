@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { bolehDihapus, bolehDiubah } from "@/lib/aturan-pengajuan";
 import { skemaId, skemaUbahPengajuan, validasiForm, type StateForm } from "@/lib/validasi";
 import { periksaIzin } from "@/server/auth/sesi";
+import { jalankanInferensiBanyak } from "@/server/pakar";
+import { perbaruiInferensiNanti } from "@/server/pakar/jadwal";
 import { prisma } from "@/server/db/client";
 import { setPesanKilat } from "@/server/pesan-kilat";
 import { hapusFile } from "@/server/storage";
@@ -31,6 +33,8 @@ export async function ubahPengajuan(_s: StateForm, data: FormData): Promise<Stat
     prisma.pengajuan.updateMany({ where: { ajuanId: id }, data: isi }),
   ]);
   if (!count) return { status: "gagal", pesan: "Pengajuan yang sudah disetujui dikunci dan tidak dapat diubah." };
+  // Nomor BP yang berubah mengubah fakta syarat akademik (F7/F13).
+  await jalankanInferensiBanyak({ ajuanId: id, arsip: false });
   refresh();
   return { status: "berhasil", pesan: "Data pengajuan diperbarui." };
 }
@@ -62,6 +66,8 @@ export async function hapusPengajuan(_s: StateForm, data: FormData): Promise<Sta
   // File contoh di folder samples/ tidak ikut dihapus.
   await Promise.all(ajuan.judul.filter((j) => j.pathFile.startsWith("storage/")).map((j) => hapusFile(j.pathFile)));
 
+  // Judul yang dihapus tidak lagi menjadi pembanding duplikasi judul lain.
+  perbaruiInferensiNanti();
   const pesan = `Pengajuan ${ajuan.namaMahasiswa} dihapus.`;
   if (data.get("kembali") === "1") {
     await setPesanKilat(pesan);

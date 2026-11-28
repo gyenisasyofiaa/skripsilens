@@ -12,6 +12,7 @@ import {
   type StateForm,
 } from "@/lib/validasi";
 import { periksaIzin } from "@/server/auth/sesi";
+import { perbaruiInferensiNanti } from "@/server/pakar/jadwal";
 import { prisma } from "@/server/db/client";
 import { bacaBerkasCsv } from "@/server/impor/berkas";
 import type { StateImpor } from "@/types/impor";
@@ -37,6 +38,7 @@ export async function tambahJudulTerdahulu(_s: StateForm, data: FormData): Promi
   }
 
   await prisma.judulTerdahulu.create({ data: hasil.data });
+  perbaruiInferensiNanti();
   refresh();
   return { status: "berhasil", pesan: "Judul ditambahkan." };
 }
@@ -53,6 +55,7 @@ export async function ubahJudulTerdahulu(_s: StateForm, data: FormData): Promise
   }
 
   const { count } = await prisma.judulTerdahulu.updateMany({ where: { id }, data: isi });
+  perbaruiInferensiNanti();
   refresh();
   return count ? { status: "berhasil", pesan: "Judul diperbarui." } : { status: "gagal", pesan: "Judul tidak ditemukan." };
 }
@@ -85,6 +88,7 @@ export async function imporJudulTerdahulu(_s: StateImpor, data: FormData): Promi
   }
 
   if (baru.length > 0) await prisma.judulTerdahulu.createMany({ data: baru });
+  perbaruiInferensiNanti();
   refresh();
   return {
     status: "berhasil",
@@ -99,6 +103,7 @@ export async function hapusJudulTerdahulu(_s: StateForm, data: FormData): Promis
   const hasil = validasiForm(skemaId, data);
   if (!hasil.ok) return { status: "gagal", pesan: "Data tidak valid." };
   await prisma.judulTerdahulu.deleteMany({ where: { id: hasil.data.id } });
+  perbaruiInferensiNanti();
   refresh();
   return { status: "berhasil", pesan: "Judul dihapus." };
 }
@@ -108,6 +113,7 @@ export async function hapusSemuaJudulTerdahulu(): Promise<StateForm> {
   if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
 
   const { count } = await prisma.judulTerdahulu.deleteMany();
+  perbaruiInferensiNanti();
   refresh();
   return { status: "berhasil", pesan: `${count} judul dihapus.` };
 }

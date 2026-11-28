@@ -4,6 +4,7 @@ import { periksaIzin } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
 import { ambilBatasPengajuan, bacaSlotJudul, dataJudulBaru, siapkanJudul } from "@/server/ajuan";
 import { jalankanPenilaian } from "@/server/penilaian";
+import { perbaruiInferensiNanti } from "@/server/pakar/jadwal";
 import { BerkasTidakValidError, hapusFile } from "@/server/storage";
 
 export const maxDuration = 300;
@@ -77,6 +78,8 @@ export async function POST(request: Request) {
     for (const j of ajuan.judul) {
       if (j.statusAnalisis === "MENUNGGU") after(() => jalankanPenilaian(j.id));
     }
+    // Judul tanpa Latar Belakang langsung selesai (tanpa analisis), jadi inferensinya dijalankan di sini.
+    if (ajuan.judul.some((j) => j.statusAnalisis === "SELESAI")) perbaruiInferensiNanti();
     return NextResponse.json({ id: ajuan.id }, { status: 201 });
   } catch (error) {
     await Promise.all(tersimpan.map(hapusFile));

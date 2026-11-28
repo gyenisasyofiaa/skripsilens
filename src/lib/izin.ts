@@ -21,6 +21,9 @@ const IZIN = {
   "data-akademik:kelola": ["ADMIN", "KAPRODI"],
   "judul:kelola": ["ADMIN", "KAPRODI"],
   "pengguna:kelola": ["ADMIN"],
+  /** Basis aturan sistem pakar: semua boleh melihat dan menyimulasikan, hanya Kaprodi yang mengubah. */
+  "aturan:lihat": ["ADMIN", "KAPRODI"],
+  "aturan:kelola": ["KAPRODI"],
 } as const satisfies Record<string, readonly Peran[]>;
 
 export type Izin = keyof typeof IZIN;

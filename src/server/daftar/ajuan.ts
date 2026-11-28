@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { bacaHalaman, bacaTanggal, pilihDari, type ParamDaftar } from "@/lib/daftar";
 import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 import { prisma } from "@/server/db/client";
-import { hitungRekomendasiAkhir } from "@/server/penilaian/rekomendasi";
+import { hitungRekomendasiAkhir } from "@/server/pakar/rekomendasi";
 import type { StatusKeputusan, StatusRekomendasi } from "@/types/analisis";
 
 export const URUTAN_AJUAN = {

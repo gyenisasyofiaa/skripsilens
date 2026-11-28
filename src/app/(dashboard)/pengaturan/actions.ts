@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import type { Semester } from "@/generated/prisma/enums";
 import { skemaId, validasiForm, type StateForm } from "@/lib/validasi";
 import { periksaIzin } from "@/server/auth/sesi";
+import { perbaruiInferensiNanti } from "@/server/pakar/jadwal";
 import { prisma } from "@/server/db/client";
 import { setPesanKilat } from "@/server/pesan-kilat";
 
@@ -118,6 +119,7 @@ export async function simpanPengaturan(
     return { status: "gagal", pesan: "Pengaturan gagal disimpan. Coba lagi." };
   }
 
+  perbaruiInferensiNanti();
   if (!id) {
     await setPesanKilat("Periode baru dibuat.");
     redirect(`/pengaturan?periode=${idTersimpan}`);
@@ -133,6 +135,7 @@ export async function aktifkanPengaturan(id: string) {
     prisma.pengaturanSyarat.updateMany({ where: { aktif: true }, data: { aktif: false } }),
     prisma.pengaturanSyarat.update({ where: { id }, data: { aktif: true } }),
   ]);
+  perbaruiInferensiNanti();
   refresh();
 }
 
@@ -148,6 +151,7 @@ export async function hapusPengaturan(_s: StateForm, data: FormData): Promise<St
 
   // Data akademik periode ini ikut terhapus; pengajuan lama tetap ada tetapi tidak lagi terikat periode.
   await prisma.pengaturanSyarat.delete({ where: { id: hasil.data.id } });
+  perbaruiInferensiNanti();
   await setPesanKilat("Periode dihapus.");
   redirect("/pengaturan");
 }

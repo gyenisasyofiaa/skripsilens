@@ -5,6 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { bacaDataAkademik } from "@/lib/csv";
 import { nilaiForm, skemaDataAkademik, skemaId, validasiForm, type StateForm } from "@/lib/validasi";
 import { periksaIzin } from "@/server/auth/sesi";
+import { perbaruiInferensiNanti } from "@/server/pakar/jadwal";
 import { prisma } from "@/server/db/client";
 import { bacaBerkasCsv } from "@/server/impor/berkas";
 import type { StateImpor } from "@/types/impor";
@@ -35,6 +36,8 @@ export async function imporDataAkademik(_s: StateImpor, data: FormData): Promise
     console.error("Gagal mengimpor data akademik:", error);
     return { status: "gagal", pesan: "Impor gagal disimpan. Coba lagi." };
   }
+
+  perbaruiInferensiNanti();
 
   refresh();
   return {
@@ -67,6 +70,7 @@ export async function simpanBarisAkademik(_s: StateForm, data: FormData): Promis
     }
     throw e;
   }
+  perbaruiInferensiNanti();
   refresh();
   return { status: "berhasil", pesan: id ? "Data mahasiswa diperbarui." : "Data mahasiswa ditambahkan." };
 }
@@ -78,6 +82,7 @@ export async function hapusBarisAkademik(_s: StateForm, data: FormData): Promise
   const hasil = validasiForm(skemaId, data);
   if (!hasil.ok) return { status: "gagal", pesan: "Data tidak valid." };
   await prisma.dataAkademik.deleteMany({ where: { id: hasil.data.id } });
+  perbaruiInferensiNanti();
   refresh();
   return { status: "berhasil", pesan: "Data mahasiswa dihapus." };
 }

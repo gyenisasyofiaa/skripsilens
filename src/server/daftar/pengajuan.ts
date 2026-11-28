@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { bacaHalaman, bacaTanggal, pilihDari, type ParamDaftar } from "@/lib/daftar";
 import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 import { prisma } from "@/server/db/client";
-import { hitungRekomendasiAkhir } from "@/server/penilaian/rekomendasi";
+import { hitungRekomendasiAkhir } from "@/server/pakar/rekomendasi";
 import type { StatusKeputusan, StatusRekomendasi } from "@/types/analisis";
 
 export const URUTAN_PENGAJUAN = {
@@ -111,7 +111,7 @@ export async function ambilDaftarPengajuan(p: ParamDaftar, { semua = false } = {
   const daftar: BarisPengajuan[] = baris.map(({ keputusan, ...b }) => ({
     ...b,
     rekomendasiAkhir: akhir.get(b.id)?.status ?? null,
-    duplikat: akhir.get(b.id)?.alasan.some((a) => a.jenis === "DUPLIKAT") ?? false,
+    duplikat: akhir.get(b.id)?.duplikat ?? false,
     keputusan: keputusan?.keputusan ?? "MENUNGGU",
     catatanKeputusan: keputusan?.catatan ?? null,
   }));
