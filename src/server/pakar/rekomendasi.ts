@@ -1,13 +1,13 @@
 import "server-only";
 import { jalankanForwardChaining, type AlasanInferensi, type LangkahInferensi } from "@/lib/pakar/inferensi";
-import { PENJELASAN_R0, PRIORITAS_HASIL, type HasilPakar, type JenisFakta } from "@/lib/pakar/bawaan";
+import { PENJELASAN_R0, PRIORITAS_HASIL, type HasilPakar, type JenisFakta, type ParameterFakta } from "@/lib/pakar/bawaan";
 import { prisma } from "@/server/db/client";
 import { ambilKonteksInferensi, type KonteksInferensi } from "./index";
 import { kumpulkanFaktaDasar } from "./fakta";
 
 /** Isi salinan basis aturan di tabel versi (lihat salinBasis). */
 export type IsiVersi = {
-  fakta: { kode: string; jenis: JenisFakta; deskripsi: string; urutan: number; hasil: HasilPakar | null }[];
+  fakta: { kode: string; jenis: JenisFakta; deskripsi: string; urutan: number; hasil: HasilPakar | null; parameter?: ParameterFakta }[];
   aturan: { kode: string; urutan: number; premis: string[]; konsekuen: string; penjelasan: string; aktif: boolean }[];
 };
 

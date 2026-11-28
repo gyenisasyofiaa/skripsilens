@@ -8,6 +8,7 @@ import { punyaIzin } from "@/lib/izin";
 import { wajibIzin } from "@/server/auth/sesi";
 import ChecklistSyarat from "@/components/analisis/ChecklistSyarat";
 import FormKeputusan from "@/components/analisis/FormKeputusan";
+import JejakPenalaran from "@/components/analisis/JejakPenalaran";
 import MuatUlangOtomatis from "@/components/analisis/MuatUlangOtomatis";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import type { CakupanDokumen, StatusAnalisis } from "@/generated/prisma/enums";
@@ -298,7 +299,9 @@ function HasilRingkas({
         </div>
       ) : (
         <p className="text-sm leading-relaxed text-neutral-600">
-          Skor dan rekomendasi akan tampil setelah analisis selesai.
+          {p.statusAnalisis === "SELESAI"
+            ? "Sistem pakar belum dijalankan untuk judul ini. Lihat kartu Jejak penalaran."
+            : "Skor dan rekomendasi akan tampil setelah analisis selesai."}
         </p>
       )}
     </Kartu>
@@ -669,6 +672,13 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
       {(p.statusAnalisis === "MENUNGGU" || p.statusAnalisis === "DIPROSES") && <MuatUlangOtomatis />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
+          <JejakPenalaran
+            pengajuanId={id}
+            jejak={jejak}
+            selesai={p.statusAnalisis === "SELESAI"}
+            arsip={p.arsip}
+            bolehJalankan={punyaIzin(pengguna.peran, "pengajuan:ubah")}
+          />
           <KartuRiwayat
             duplikasi={duplikasi}
             jumlahRepository={jumlahRepository}

@@ -6,6 +6,8 @@ import TombolCetak from "@/components/ui/TombolCetak";
 import { LABEL_KEPUTUSAN, LABEL_REKOMENDASI_AKHIR, formatTanggalWaktu } from "@/lib/label";
 import { LABEL_SINKRON } from "@/lib/rekomendasi-akhir";
 import { keAmbangDuplikasi } from "@/lib/pakar/fakta";
+import { LABEL_HASIL } from "@/lib/pakar/bawaan";
+import { ringkasJejak } from "@/lib/pakar/inferensi";
 import { LABEL_KOMPONEN, cekDuplikasi, cekFormulaJudul, tentukanPeminatan } from "@/lib/rubrik-prodi";
 import { wajibIzin } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
@@ -154,6 +156,45 @@ async function Laporan({ params }: { params: Promise<{ id: string }> }) {
             <p className="text-[13px] text-neutral-600">Analisis belum selesai.</p>
           )}
         </Bagian>
+
+        {akhir && (
+          <Bagian judul="Jejak penalaran sistem pakar (forward chaining)">
+            <p className="font-mono text-[12px] leading-relaxed break-words">
+              {ringkasJejak(
+                {
+                  faktaAwal: akhir.faktaAwal.filter((f) => f.benar).map((f) => f.kode),
+                  langkah: akhir.langkah,
+                  kesimpulan: akhir.kesimpulan,
+                  memakaiR0: akhir.alasan[0]?.aturan === "R0",
+                },
+                LABEL_HASIL,
+              )}
+            </p>
+            <table className="w-full text-left text-[12px]">
+              <thead className="border-b border-neutral-300 text-[11px] text-neutral-600">
+                <tr>
+                  <th className="py-1 pr-3 font-semibold">Iterasi</th>
+                  <th className="py-1 pr-3 font-semibold">Aturan</th>
+                  <th className="py-1 font-semibold">Penjelasan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200 align-top">
+                {akhir.langkah.map((l) => (
+                  <tr key={l.aturan} className="break-inside-avoid">
+                    <td className="py-1 pr-3">{l.iterasi}</td>
+                    <td className="py-1 pr-3 font-mono whitespace-nowrap">
+                      {l.aturan}: {l.premis.join(" ∧ ")} → {l.konsekuen}
+                    </td>
+                    <td className="py-1 text-neutral-700">{akhir.isi.aturan.find((a) => a.kode === l.aturan)?.penjelasan ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-[11px] text-neutral-600">
+              Fakta benar: {akhir.faktaAwal.filter((f) => f.benar).map((f) => `${f.kode} (${f.nilai})`).join("; ")}. Basis aturan versi {akhir.versiNomor}.
+            </p>
+          </Bagian>
+        )}
 
         <Bagian judul="Formula judul">
           <ul className="flex flex-col gap-1 text-[13px]">
