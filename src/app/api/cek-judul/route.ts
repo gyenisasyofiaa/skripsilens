@@ -10,12 +10,16 @@ export async function GET(request: Request) {
   const akses = await periksaIzin("pengajuan:lihat");
   if (!akses.ok) return NextResponse.json({ pesan: akses.pesan }, { status: akses.status });
 
-  const judul = new URL(request.url).searchParams.get("judul")?.trim() ?? "";
+  const url = new URL(request.url);
+  const judul = url.searchParams.get("judul")?.trim() ?? "";
+  // Saat unggah revisi, judul lama dari pengajuan yang sama tidak dianggap duplikat.
+  const ajuan = url.searchParams.get("ajuan") ?? "";
+  const kecualiAjuanId = /^[0-9a-f-]{36}$/i.test(ajuan) ? ajuan : undefined;
   if (judul.length < 15 || judul.length > 300) {
     return NextResponse.json({ hasil: [], jumlahRepository: 0 });
   }
   const [pembanding, peminatan, jumlahRepository] = await Promise.all([
-    ambilJudulPembanding(),
+    ambilJudulPembanding(kecualiAjuanId),
     ambilPeminatanAktif(),
     prisma.judulTerdahulu.count(),
   ]);

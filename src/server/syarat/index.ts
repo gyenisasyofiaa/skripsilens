@@ -45,9 +45,13 @@ export async function hitungChecklistSyarat(pengajuanId: string): Promise<Checkl
     select: {
       nim: true,
       pengaturan: true,
-      koreksiSyarat: { select: { kode: true, terpenuhi: true } },
+      // Syarat akademik milik mahasiswa, jadi koreksi Kaprodi berlaku untuk semua judul dalam pengajuannya.
+      ajuan: { select: { judul: { select: { koreksiSyarat: { select: { kode: true, terpenuhi: true, diubahPada: true } } } } } },
     },
   });
+  const semuaKoreksi = pengajuan.ajuan.judul
+    .flatMap((j) => j.koreksiSyarat)
+    .sort((a, b) => a.diubahPada.getTime() - b.diubahPada.getTime());
 
   const pengaturan = pengajuan.pengaturan ?? (await ambilPengaturanAktif());
   if (!pengaturan) {
@@ -57,7 +61,7 @@ export async function hitungChecklistSyarat(pengajuanId: string): Promise<Checkl
   const data = await prisma.dataAkademik.findUnique({
     where: { pengaturanId_nomorBp: { pengaturanId: pengaturan.id, nomorBp: pengajuan.nim } },
   });
-  const koreksi = new Map(pengajuan.koreksiSyarat.map((k) => [k.kode, k.terpenuhi]));
+  const koreksi = new Map(semuaKoreksi.map((k) => [k.kode, k.terpenuhi]));
   const lulus = new Set((data?.mataKuliahLulus ?? []).map(samakan));
 
   const daftar: Omit<ButirSyarat, "manual" | "terpenuhi" | "sumber">[] = [];

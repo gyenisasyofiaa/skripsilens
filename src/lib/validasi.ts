@@ -102,14 +102,14 @@ export const skemaNim = z
   .transform((s) => s.replace(/\s+/g, ""))
   .pipe(z.string().regex(/^\d{5,15}$/, "NIM hanya berisi angka, 5 sampai 15 digit."));
 
-export const skemaPengajuanBaru = z.object({
+/** Identitas mahasiswa pada pengajuan baru (judul dan PDF dibaca per slot di server/ajuan.ts). */
+export const skemaIdentitasPengajuan = z.object({
   nama: teks(3, 100, "Nama mahasiswa"),
   nim: skemaNim,
-  judul: teks(10, 300, "Judul"),
   pembimbing: teksOpsional(100, "Nama pembimbing"),
 });
 
-/** Judul sengaja tidak bisa diubah: skor sinkron judul–isi dihitung dari judul yang diunggah. */
+/** Ubah identitas pengajuan. Judul sengaja tidak bisa diubah: skor dihitung dari judul yang diunggah. */
 export const skemaUbahPengajuan = z.object({
   id: z.uuid(),
   nama: teks(3, 100, "Nama mahasiswa"),

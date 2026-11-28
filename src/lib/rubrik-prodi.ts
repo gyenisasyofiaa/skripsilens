@@ -29,6 +29,8 @@ export type HasilPeminatan = {
 
 export type JudulPembanding = {
   id: string;
+  /** Diisi untuk judul dari pengajuan di SkripsiLens (dipakai agar judul sependaftaran tidak dibandingkan). */
+  ajuanId?: string;
   judul: string;
   /** Asal judul, misal "Repository Skripsi IF UPI YPTK" atau "Pengajuan di SkripsiLens". */
   asal: string;

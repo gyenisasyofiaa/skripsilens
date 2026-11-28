@@ -11,7 +11,7 @@ import type { StatusRekomendasi } from "@/types/analisis";
  * pengaturan peminatan yang berubah langsung ikut diperhitungkan.
  */
 export async function hitungRekomendasiAkhir(
-  daftar: { id: string; judul: string; rekomendasi: StatusRekomendasi }[],
+  daftar: { id: string; ajuanId: string; judul: string; rekomendasi: StatusRekomendasi }[],
 ): Promise<Map<string, RekomendasiAkhir>> {
   if (daftar.length === 0) return new Map();
   const [peminatan, pembanding] = await Promise.all([ambilPeminatanAktif(), ambilJudulPembanding()]);
@@ -23,7 +23,7 @@ export async function hitungRekomendasiAkhir(
         formula: cekFormulaJudul(p.judul, peminatan),
         duplikasi: cekDuplikasi(
           p.judul,
-          pembanding.filter((j) => j.id !== p.id),
+          pembanding.filter((j) => j.ajuanId !== p.ajuanId),
           peminatan,
         ),
       }),

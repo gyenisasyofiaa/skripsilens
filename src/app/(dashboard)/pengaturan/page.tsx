@@ -38,6 +38,8 @@ async function IsiPengaturan({ searchParams }: { searchParams: Promise<{ periode
         semester: terpilih.semester,
         minSksTotal: terpilih.minSksTotal,
         minSksPeminatan: terpilih.minSksPeminatan,
+        maksPengajuan: terpilih.maksPengajuan,
+        maksJudul: terpilih.maksJudul,
         wajibKp: terpilih.wajibKp,
         wajibKrs: terpilih.wajibKrs,
         mataKuliahWajib: terpilih.mataKuliahWajib,
@@ -50,6 +52,8 @@ async function IsiPengaturan({ searchParams }: { searchParams: Promise<{ periode
         // Periode baru menyalin periode aktif; jika belum ada, pakai nilai contoh.
         minSksTotal: acuan?.minSksTotal ?? SYARAT_CONTOH.minSksTotal,
         minSksPeminatan: acuan?.minSksPeminatan ?? SYARAT_CONTOH.minSksPeminatan,
+        maksPengajuan: acuan?.maksPengajuan ?? SYARAT_CONTOH.maksPengajuan,
+        maksJudul: acuan?.maksJudul ?? SYARAT_CONTOH.maksJudul,
         wajibKp: acuan?.wajibKp ?? SYARAT_CONTOH.wajibKp,
         wajibKrs: acuan?.wajibKrs ?? SYARAT_CONTOH.wajibKrs,
         mataKuliahWajib: acuan?.mataKuliahWajib ?? SYARAT_CONTOH.mataKuliahWajib,

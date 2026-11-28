@@ -5,15 +5,17 @@ import type { JudulPembanding } from "@/lib/rubrik-prodi";
 const LABEL_KEPUTUSAN = { DISETUJUI: "Disetujui", REVISI: "Revisi", DITOLAK: "Ditolak" } as const;
 
 /**
- * Judul pembanding untuk cek duplikasi: repository judul terdahulu + pengajuan lain di SkripsiLens.
+ * Judul pembanding untuk cek duplikasi: repository judul terdahulu + judul aktif di pengajuan lain.
+ * Judul dari pengajuan yang sama (judul lain di putaran ini maupun putaran lama/arsip) tidak
+ * ikut dibandingkan, supaya revisi tidak dianggap duplikat dirinya sendiri.
  * Nama dan Nomor BP mahasiswa repository sengaja tidak ikut ditampilkan.
  */
-export async function ambilJudulPembanding(kecualiPengajuanId?: string): Promise<JudulPembanding[]> {
+export async function ambilJudulPembanding(kecualiAjuanId?: string): Promise<JudulPembanding[]> {
   const [terdahulu, pengajuan] = await Promise.all([
     prisma.judulTerdahulu.findMany({ select: { id: true, judul: true, peminatan: true, status: true, tahun: true } }),
     prisma.pengajuan.findMany({
-      where: kecualiPengajuanId ? { id: { not: kecualiPengajuanId } } : undefined,
-      select: { id: true, judul: true, namaMahasiswa: true, keputusan: { select: { keputusan: true } } },
+      where: { arsip: false, ...(kecualiAjuanId && { ajuanId: { not: kecualiAjuanId } }) },
+      select: { id: true, ajuanId: true, judul: true, namaMahasiswa: true, keputusan: { select: { keputusan: true } } },
     }),
   ]);
 
@@ -27,6 +29,7 @@ export async function ambilJudulPembanding(kecualiPengajuanId?: string): Promise
     })),
     ...pengajuan.map((p) => ({
       id: p.id,
+      ajuanId: p.ajuanId,
       judul: p.judul,
       asal: `Pengajuan di SkripsiLens (${p.namaMahasiswa})`,
       peminatan: null,

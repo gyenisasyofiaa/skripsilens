@@ -51,6 +51,29 @@ enum Peran {
   KAPRODI
 }
 
+/// Satu pengajuan judul skripsi dari seorang mahasiswa (di tampilan disebut "Pengajuan").
+/// Berisi 1–3 judul usulan per putaran. Revisi menambah putaran baru dengan id yang sama;
+/// judul putaran lama tetap tersimpan (arsip) sebagai riwayat.
+/// Catatan penamaan: model `Pengajuan` di bawah adalah SATU JUDUL beserta PDF dan hasil analisisnya.
+model Ajuan {
+  id                  String          @id @default(uuid())
+  namaMahasiswa       String
+  nim                 String
+  pembimbing          String?
+  /// Putaran aktif: 1 = pengajuan pertama, 2 = revisi ke-1, dst.
+  putaranKe           Int             @default(1)
+  putaranDiajukanPada DateTime        @default(now())
+  /// Status gabungan putaran aktif (null = menunggu keputusan). Dihitung ulang setiap ada keputusan.
+  status              JenisKeputusan?
+  dibuatPada          DateTime        @default(now())
+  diperbaruiPada      DateTime        @updatedAt
+
+  judul Pengajuan[]
+
+  @@index([dibuatPada])
+  @@map("ajuan")
+}
+
 model Pengajuan {
   id             String             @id @default(uuid())
   namaMahasiswa  String
@@ -68,6 +91,14 @@ model Pengajuan {
   modelVersi     String?
   promptVersi    String?
   pengaturanId   String?
+  /// Pengajuan (per mahasiswa) tempat judul ini berada.
+  ajuanId        String
+  /// Pengajuan ke-berapa judul ini diajukan (1 = pertama, 2 = revisi ke-1, dst.).
+  putaran        Int                @default(1)
+  /// Nomor judul di dalam satu putaran (Judul 1, 2, 3).
+  urutan         Int                @default(1)
+  /// true untuk judul dari putaran lama (riwayat, hanya-baca).
+  arsip          Boolean            @default(false)
   dibuatPada     DateTime           @default(now())
   diperbaruiPada DateTime           @updatedAt
 
@@ -76,8 +107,10 @@ model Pengajuan {
   skorKriteria  SkorKriteria[]
   keputusan     Keputusan?
   koreksiSyarat KoreksiSyarat[]
+  ajuan         Ajuan             @relation(fields: [ajuanId], references: [id], onDelete: Cascade)
 
   @@index([dibuatPada])
+  @@index([ajuanId])
   @@map("pengajuan")
 }
 
@@ -137,6 +170,10 @@ model PengaturanSyarat {
   wajibKp         Boolean  @default(true)
   wajibKrs        Boolean  @default(true)
   mataKuliahWajib String[]
+  /// Batas jumlah pengajuan per mahasiswa (pengajuan pertama + revisi).
+  maksPengajuan   Int      @default(3)
+  /// Batas jumlah judul dalam satu pengajuan.
+  maksJudul       Int      @default(3)
   dibuatPada      DateTime @default(now())
   diperbaruiPada  DateTime @updatedAt
 
