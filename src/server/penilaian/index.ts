@@ -2,7 +2,11 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { KRITERIA, LABEL_BAGIAN } from "@/lib/kriteria";
 import { prisma } from "@/server/db/client";
+import { cekDuplikasi, cekFormulaJudul } from "@/lib/rubrik-prodi";
+import { ambilPeminatanAktif } from "@/server/syarat";
+import { ambilJudulPembanding } from "@/server/syarat/judul";
 import { PenilaianGagalError, nilaiDenganClaude } from "./claude";
+import { nilaiDemo } from "./demo";
 import { hitungHasil } from "./hitung";
 import { PROMPT_VERSI } from "./prompt";
 
@@ -47,14 +51,13 @@ export async function jalankanPenilaian(pengajuanId: string) {
       throw new PenilaianGagalError("Tidak ada kriteria yang dapat dinilai dari bagian yang terdeteksi.");
     }
 
-    const { penilaian, modelVersi } = await nilaiDenganClaude(
-      pengajuan.judul,
-      pengajuan.bagianDokumen,
-      kriteriaDinilai,
-    );
+    // Mode demo: tanpa kunci API, skor dihitung dari kemunculan kata kunci judul.
+    const { penilaian, modelVersi } = process.env.ANTHROPIC_API_KEY
+      ? await nilaiDenganClaude(pengajuan.judul, pengajuan.bagianDokumen, kriteriaDinilai)
+      : nilaiDemo(pengajuan.judul, pengajuan.bagianDokumen, kriteriaDinilai);
     const perKode = new Map(penilaian.map((p) => [p.kode, p]));
 
-    const { kriteria, skorTotal, rekomendasi } = hitungHasil(
+    const hasil = hitungHasil(
       KRITERIA.map((k) => {
         const p = perKode.get(k.kode);
         const kurang = k.butuh.filter((kode) => !tersedia.has(kode)).map((kode) => LABEL_BAGIAN[kode]);
@@ -71,6 +74,19 @@ export async function jalankanPenilaian(pengajuanId: string) {
         };
       }),
     );
+    const { kriteria, skorTotal } = hasil;
+
+    // Rubrik prodi: judul yang formulanya belum lengkap atau identik dengan judul
+    // terdahulu tidak direkomendasikan DITERIMA, sesinkron apa pun isinya.
+    const peminatan = await ambilPeminatanAktif();
+    const formula = cekFormulaJudul(pengajuan.judul, peminatan);
+    const duplikat = cekDuplikasi(
+      pengajuan.judul,
+      await ambilJudulPembanding(pengajuanId),
+      peminatan,
+    ).some((d) => d.identik);
+    const rekomendasi =
+      hasil.rekomendasi === "DITERIMA" && (!formula.lengkap || duplikat) ? "TIDAK_SINKRON" : hasil.rekomendasi;
 
     await prisma.$transaction([
       prisma.skorKriteria.deleteMany({ where: { pengajuanId } }),

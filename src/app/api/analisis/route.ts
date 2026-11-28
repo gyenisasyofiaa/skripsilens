@@ -3,6 +3,7 @@ import { prisma } from "@/server/db/client";
 import { ekstrakTeksPdf } from "@/server/parsing/extract-text";
 import { segmentasiBab1 } from "@/server/parsing/segment";
 import { jalankanPenilaian } from "@/server/penilaian";
+import { ambilPengaturanAktif } from "@/server/syarat";
 import { BerkasTidakValidError, hapusFile, simpanPdf } from "@/server/storage";
 
 export const maxDuration = 300;
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
 
     const { teks } = await ekstrakTeksPdf(tersimpan.buffer);
     const { bagian, cakupan } = segmentasiBab1(teks);
+    const pengaturan = await ambilPengaturanAktif();
 
     const pengajuan = await prisma.pengajuan.create({
       data: {
@@ -71,6 +73,7 @@ export async function POST(request: Request) {
         pathFile,
         teksDokumen: teks,
         cakupan,
+        pengaturanId: pengaturan?.id ?? null,
         bagianDokumen: { create: bagian },
         ...(cakupan === null
           ? { statusAnalisis: "SELESAI", skorTotal: 0, rekomendasi: "DITOLAK" }

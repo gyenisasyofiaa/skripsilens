@@ -1,4 +1,4 @@
-import { CircleHelp, FilePlus, History, LayoutDashboard } from "lucide-react";
+import { CircleHelp, Database, FilePlus, History, LayoutDashboard, SlidersHorizontal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavItem = {
@@ -25,5 +25,12 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Analisis",
     items: [{ label: "Analisis Baru", href: "/analisis/baru", icon: FilePlus, kind: "page" }],
+  },
+  {
+    title: "Syarat Prodi",
+    items: [
+      { label: "Pengaturan Syarat", href: "/pengaturan", icon: SlidersHorizontal, kind: "page" },
+      { label: "Data Akademik", href: "/data-akademik", icon: Database, kind: "page" },
+    ],
   },
 ];

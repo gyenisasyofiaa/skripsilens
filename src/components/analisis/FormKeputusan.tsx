@@ -32,9 +32,10 @@ type FormKeputusanProps = {
   pengajuanId: string;
   keputusan: JenisKeputusan | null;
   catatan: string | null;
+  syaratLengkap: boolean;
 };
 
-export default function FormKeputusan({ pengajuanId, keputusan, catatan }: FormKeputusanProps) {
+export default function FormKeputusan({ pengajuanId, keputusan, catatan, syaratLengkap }: FormKeputusanProps) {
   const [state, aksi, menyimpan] = useActionState(simpanKeputusan.bind(null, pengajuanId), STATE_AWAL);
   const keputusanTerpilih = state.nilai?.keputusan ?? keputusan;
   const catatanTerisi = state.nilai?.catatan ?? catatan ?? "";
@@ -56,12 +57,16 @@ export default function FormKeputusan({ pengajuanId, keputusan, catatan }: FormK
               name="keputusan"
               value={pilihan.nilai}
               defaultChecked={keputusanTerpilih === pilihan.nilai}
-              disabled={menyimpan}
+              disabled={menyimpan || (pilihan.nilai === "DISETUJUI" && !syaratLengkap)}
               className="mt-0.5 size-4 accent-brand"
             />
             <span className="flex flex-col">
               <span className="text-sm font-semibold text-neutral-900">{pilihan.label}</span>
-              <span className="text-xs text-neutral-600">{pilihan.deskripsi}</span>
+              <span className="text-xs text-neutral-600">
+                {pilihan.nilai === "DISETUJUI" && !syaratLengkap
+                  ? "Tidak tersedia: syarat akademik belum lengkap."
+                  : pilihan.deskripsi}
+              </span>
             </span>
           </label>
         ))}

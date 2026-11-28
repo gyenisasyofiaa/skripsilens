@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import type { StatusRekomendasi } from "../src/types/analisis";
+import { PEMINATAN_DEFAULT, SYARAT_CONTOH } from "../src/lib/peminatan-default";
 
 process.loadEnvFile(".env.local");
 
@@ -80,6 +81,20 @@ async function main() {
     }
 
     console.log(`Selesai: ${jumlahDibuat} pengajuan contoh dibuat.`);
+
+    // Periode contoh hanya dibuat jika belum ada periode sama sekali, agar pengaturan Kaprodi tidak tertimpa.
+    if ((await prisma.pengaturanSyarat.count()) === 0) {
+      await prisma.pengaturanSyarat.create({
+        data: {
+          tahunAjaran: "2026/2027",
+          semester: "GANJIL",
+          aktif: true,
+          ...SYARAT_CONTOH,
+          peminatan: { create: PEMINATAN_DEFAULT.map((p, urutan) => ({ ...p, urutan })) },
+        },
+      });
+      console.log("Periode contoh 2026/2027 Ganjil dibuat (angka syarat hanya contoh, sesuaikan di Pengaturan).");
+    }
   } finally {
     await prisma.$disconnect();
   }

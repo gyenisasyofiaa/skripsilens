@@ -4,7 +4,7 @@ import type { KodeBagian } from "@/generated/prisma/enums";
 import { KRITERIA, LABEL_BAGIAN, type Kriteria } from "@/lib/kriteria";
 
 /** Naikkan setiap kali isi prompt, rubrik, atau skema tool berubah. */
-export const PROMPT_VERSI = "penilaian-bab1-v1";
+export const PROMPT_VERSI = "penilaian-bab1-v2";
 
 export const NAMA_TOOL = "simpan_penilaian";
 

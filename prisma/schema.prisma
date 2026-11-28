@@ -21,9 +21,15 @@ enum CakupanDokumen {
 enum KodeBagian {
   LATAR_BELAKANG
   RUMUSAN_MASALAH
+  HIPOTESIS
   TUJUAN
   BATASAN
   MANFAAT
+}
+
+enum Semester {
+  GANJIL
+  GENAP
 }
 
 enum StatusRekomendasi {
@@ -54,12 +60,15 @@ model Pengajuan {
   rekomendasi    StatusRekomendasi?
   modelVersi     String?
   promptVersi    String?
+  pengaturanId   String?
   dibuatPada     DateTime           @default(now())
   diperbaruiPada DateTime           @updatedAt
 
+  pengaturan    PengaturanSyarat? @relation(fields: [pengaturanId], references: [id], onDelete: SetNull)
   bagianDokumen BagianDokumen[]
   skorKriteria  SkorKriteria[]
   keputusan     Keputusan?
+  koreksiSyarat KoreksiSyarat[]
 
   @@index([dibuatPada])
   @@map("pengajuan")
@@ -105,4 +114,84 @@ model Keputusan {
   pengajuan Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
 
   @@map("keputusan")
+}
+
+/// Syarat pengajuan judul untuk satu periode (tahun ajaran + semester).
+/// Semua angka syarat diisi Kaprodi lewat halaman Pengaturan, tidak di-hardcode.
+model PengaturanSyarat {
+  id              String   @id @default(uuid())
+  tahunAjaran     String
+  semester        Semester
+  aktif           Boolean  @default(false)
+  minSksTotal     Int
+  minSksPeminatan Int
+  wajibKp         Boolean  @default(true)
+  wajibKrs        Boolean  @default(true)
+  mataKuliahWajib String[]
+  dibuatPada      DateTime @default(now())
+  diperbaruiPada  DateTime @updatedAt
+
+  peminatan    Peminatan[]
+  dataAkademik DataAkademik[]
+  pengajuan    Pengajuan[]
+
+  @@unique([tahunAjaran, semester])
+  @@map("pengaturan_syarat")
+}
+
+model Peminatan {
+  id           String   @id @default(uuid())
+  pengaturanId String
+  nama         String
+  kataKunci    String[]
+  urutan       Int      @default(0)
+
+  pengaturan PengaturanSyarat @relation(fields: [pengaturanId], references: [id], onDelete: Cascade)
+
+  @@map("peminatan")
+}
+
+/// Data akademik mahasiswa hasil impor CSV, per periode.
+model DataAkademik {
+  id              String   @id @default(uuid())
+  pengaturanId    String
+  nomorBp         String
+  nama            String?
+  sksTotal        Int
+  sksPeminatan    Int
+  lulusKp         Boolean
+  krsSkripsi      Boolean
+  mataKuliahLulus String[]
+  diimporPada     DateTime @default(now())
+
+  pengaturan PengaturanSyarat @relation(fields: [pengaturanId], references: [id], onDelete: Cascade)
+
+  @@unique([pengaturanId, nomorBp])
+  @@map("data_akademik")
+}
+
+/// Koreksi manual Kaprodi atas satu butir checklist syarat (menimpa hasil otomatis).
+model KoreksiSyarat {
+  id          String   @id @default(uuid())
+  pengajuanId String
+  kode        String
+  terpenuhi   Boolean
+  diubahPada  DateTime @default(now()) @updatedAt
+
+  pengajuan Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+
+  @@unique([pengajuanId, kode])
+  @@map("koreksi_syarat")
+}
+
+/// Judul skripsi terdahulu (dari repository prodi) untuk cek duplikasi.
+model JudulTerdahulu {
+  id         String   @id @default(uuid())
+  judul      String
+  nama       String?
+  nomorBp    String?
+  tahun      Int?
+  dibuatPada DateTime @default(now())
+
+  @@map("judul_terdahulu")
 }

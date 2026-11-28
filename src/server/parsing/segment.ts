@@ -24,13 +24,14 @@ function pola(isi: string) {
 const POLA_BAGIAN: [KodeBagian, RegExp][] = [
   ["LATAR_BELAKANG", pola(String.raw`latar\s+belakang(?:\s+masalah)?`)],
   ["RUMUSAN_MASALAH", pola(String.raw`(?:rumusan|perumusan)\s+masalah`)],
+  ["HIPOTESIS", pola(String.raw`hipotesis(?:\s+penelitian)?`)],
   ["TUJUAN", pola(String.raw`tujuan(?:\s+penelitian)?`)],
   ["BATASAN", pola(String.raw`(?:batasan|pembatasan)\s+masalah|ruang\s+lingkup(?:\s+penelitian)?`)],
   ["MANFAAT", pola(String.raw`manfaat(?:\s+penelitian)?`)],
 ];
 
 const POLA_JUDUL_LAIN = pola(
-  String.raw`identifikasi\s+masalah|sistematika\s+penulisan|hipotesis(?:\s+penelitian)?|definisi\s+operasional|metode\s+penelitian|tinjauan\s+pustaka`,
+  String.raw`identifikasi\s+masalah|sistematika\s+penulisan|definisi\s+operasional|metode\s+penelitian|tinjauan\s+pustaka`,
 );
 const POLA_BAB = /^BAB\s+[IVX\d]+\b/i;
 const POLA_SUBBAB_BERNOMOR = /^\d{1,2}\.\d{1,2}(?:\.\d{1,2})*\.?\s+[A-Za-z][^.?!]{2,60}$/;

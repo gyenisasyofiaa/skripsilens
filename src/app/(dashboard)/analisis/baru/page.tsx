@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 };
 
 const ATURAN: { status: StatusRekomendasi; syarat: string }[] = [
-  { status: "DITERIMA", syarat: "Skor total minimal 75 dan tidak ada kriteria di bawah 50." },
-  { status: "TIDAK_SINKRON", syarat: "Skor total 50–74, atau ada kriteria di bawah 50." },
+  { status: "DITERIMA", syarat: "Skor total minimal 75 dan tidak ada kriteria di bawah 50, formula judul lengkap, dan tidak identik dengan judul terdahulu." },
+  { status: "TIDAK_SINKRON", syarat: "Skor total 50–74, atau ada kriteria di bawah 50, atau formula judul belum lengkap / judul duplikat." },
   { status: "DITOLAK", syarat: "Skor total di bawah 50, atau bagian Latar Belakang tidak ditemukan." },
 ];
 

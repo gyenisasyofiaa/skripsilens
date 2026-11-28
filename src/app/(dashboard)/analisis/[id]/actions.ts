@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
 import { prisma } from "@/server/db/client";
+import { hitungChecklistSyarat } from "@/server/syarat";
 
 const JENIS_KEPUTUSAN: JenisKeputusan[] = ["DISETUJUI", "REVISI", "DITOLAK"];
 const MAKS_PANJANG_CATATAN = 1000;
@@ -50,6 +51,24 @@ export async function simpanKeputusan(
     if (pengajuan.statusAnalisis !== "SELESAI") {
       return { status: "gagal", pesan: "Keputusan baru dapat disimpan setelah analisis selesai.", nilai };
     }
+    if (jenis === "DISETUJUI") {
+      const checklist = await hitungChecklistSyarat(pengajuanId);
+      if (!checklist.pengaturan) {
+        return {
+          status: "gagal",
+          pesan: "Belum ada periode syarat yang aktif. Atur dulu di halaman Pengaturan Syarat.",
+          nilai,
+        };
+      }
+      const kurang = checklist.butir.filter((b) => !b.terpenuhi).map((b) => b.label);
+      if (kurang.length > 0) {
+        return {
+          status: "gagal",
+          pesan: `Belum dapat disetujui karena syarat akademik belum lengkap: ${kurang.join("; ")}.`,
+          nilai,
+        };
+      }
+    }
 
     await prisma.keputusan.upsert({
       where: { pengajuanId },
@@ -63,4 +82,21 @@ export async function simpanKeputusan(
 
   refresh();
   return { status: "berhasil", pesan: "Keputusan tersimpan." };
+}
+
+export async function simpanKoreksiSyarat(pengajuanId: string, data: FormData) {
+  const kode = data.get("kode");
+  const nilai = data.get("nilai");
+  if (typeof kode !== "string" || kode.length === 0 || kode.length > 200) return;
+
+  if (nilai === "ikuti-data") {
+    await prisma.koreksiSyarat.deleteMany({ where: { pengajuanId, kode } });
+  } else if (nilai === "ya" || nilai === "tidak") {
+    await prisma.koreksiSyarat.upsert({
+      where: { pengajuanId_kode: { pengajuanId, kode } },
+      create: { pengajuanId, kode, terpenuhi: nilai === "ya" },
+      update: { terpenuhi: nilai === "ya" },
+    });
+  }
+  refresh();
 }

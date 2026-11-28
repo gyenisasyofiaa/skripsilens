@@ -3,12 +3,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ChevronLeft, CircleCheck, CircleDashed, FileText } from "lucide-react";
+import { ChevronLeft, CircleCheck, CircleDashed, CircleX, FileText, TriangleAlert } from "lucide-react";
+import ChecklistSyarat from "@/components/analisis/ChecklistSyarat";
 import FormKeputusan from "@/components/analisis/FormKeputusan";
 import MuatUlangOtomatis from "@/components/analisis/MuatUlangOtomatis";
 import StatusBadge from "@/components/analisis/StatusBadge";
-import type { CakupanDokumen, KodeBagian, StatusAnalisis } from "@/generated/prisma/enums";
+import type { CakupanDokumen, StatusAnalisis } from "@/generated/prisma/enums";
+import { LABEL_BAGIAN, URUTAN_BAGIAN } from "@/lib/kriteria";
+import { LABEL_KOMPONEN, cekDuplikasi, cekFormulaJudul, tentukanPeminatan } from "@/lib/rubrik-prodi";
 import { prisma } from "@/server/db/client";
+import { ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
+import { ambilJudulPembanding } from "@/server/syarat/judul";
 import type { StatusKeputusan } from "@/types/analisis";
 
 export const metadata: Metadata = {
@@ -32,14 +37,6 @@ const CAKUPAN: Record<CakupanDokumen, { label: string; deskripsi: string }> = {
     deskripsi: "Hanya Latar Belakang yang ditemukan. Kriteria yang butuh bagian lain tidak dinilai.",
   },
 };
-
-const URUTAN_BAGIAN: { kode: KodeBagian; label: string }[] = [
-  { kode: "LATAR_BELAKANG", label: "Latar Belakang" },
-  { kode: "RUMUSAN_MASALAH", label: "Rumusan Masalah" },
-  { kode: "TUJUAN", label: "Tujuan Penelitian" },
-  { kode: "BATASAN", label: "Batasan Masalah" },
-  { kode: "MANFAAT", label: "Manfaat Penelitian" },
-];
 
 const KEPUTUSAN: Record<StatusKeputusan, { label: string; className: string }> = {
   MENUNGGU: { label: "Belum diputuskan", className: "text-neutral-600" },
@@ -179,6 +176,14 @@ function HasilRingkas({ p }: { p: Pengajuan }) {
             </p>
             <StatusBadge status={p.rekomendasi} />
           </div>
+          {p.rekomendasi === "TIDAK_SINKRON" &&
+            p.skorTotal >= 75 &&
+            p.skorKriteria.every((k) => !k.dinilai || k.skor === null || k.skor >= 50) && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                Skor isi sudah tinggi, tetapi rekomendasi diturunkan karena formula judul belum lengkap atau judul
+                identik dengan judul terdahulu. Lihat kartu Rubrik prodi.
+              </p>
+            )}
           <div className="flex flex-col gap-1 border-t border-neutral-100 pt-3">
             <span className="text-xs text-neutral-600">Keputusan Kaprodi</span>
             <span className={`text-sm ${keputusan.className}`}>{keputusan.label}</span>
@@ -216,7 +221,8 @@ function CakupanDanBagian({ p }: { p: Pengajuan }) {
       )}
 
       <ul className="flex flex-col divide-y divide-neutral-100 border-t border-neutral-100">
-        {URUTAN_BAGIAN.map(({ kode, label }) => {
+        {URUTAN_BAGIAN.map((kode) => {
+          const label = LABEL_BAGIAN[kode];
           const isi = isiPerKode.get(kode);
           return (
             <li key={kode} className="py-3">
@@ -257,7 +263,7 @@ function SkorKriteria({ p }: { p: Pengajuan }) {
         ? "Tidak ada kriteria yang dinilai untuk pengajuan ini."
         : "Skor per kriteria akan tampil setelah analisis selesai.";
     return (
-      <Kartu judul="Skor per kriteria">
+      <Kartu judul="Sinkron judul–isi per subbab Bab 1">
         <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-sm text-neutral-600">
           {pesan}
         </p>
@@ -266,7 +272,7 @@ function SkorKriteria({ p }: { p: Pengajuan }) {
   }
 
   return (
-    <Kartu judul="Skor per kriteria">
+    <Kartu judul="Sinkron judul–isi per subbab Bab 1">
       <ul className="flex flex-col gap-5">
         {p.skorKriteria.map((k) => {
           const kutipan = ambilKutipan(k.kutipan);
@@ -333,7 +339,122 @@ function SkorKriteria({ p }: { p: Pengajuan }) {
   );
 }
 
-function KartuKeputusan({ id, p }: { id: string; p: Pengajuan }) {
+function KartuSyarat({ id, checklist }: { id: string; checklist: DataChecklist }) {
+  if (!checklist.pengaturan) {
+    return (
+      <Kartu judul="Syarat akademik">
+        <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed text-amber-900">
+          Belum ada periode syarat yang aktif. Atur di{" "}
+          <Link href="/pengaturan" className="font-semibold underline">
+            Pengaturan Syarat
+          </Link>
+          .
+        </p>
+      </Kartu>
+    );
+  }
+
+  const { tahunAjaran, semester } = checklist.pengaturan;
+  return (
+    <Kartu judul="Syarat akademik">
+      <div className="flex flex-col gap-1">
+        <p className={`text-sm font-semibold ${checklist.lengkap ? "text-green-800" : "text-red-800"}`}>
+          {checklist.lengkap ? "Semua syarat terpenuhi" : "Syarat belum lengkap"}
+        </p>
+        <p className="text-xs text-neutral-600">
+          Periode {tahunAjaran} {semester === "GANJIL" ? "Ganjil" : "Genap"}
+          {checklist.adaDataAkademik ? "" : " · Nomor BP tidak ada di data impor, isi manual."}
+        </p>
+      </div>
+      <ChecklistSyarat pengajuanId={id} butir={checklist.butir} />
+    </Kartu>
+  );
+}
+
+async function KartuRubrikProdi({ id, p }: { id: string; p: Pengajuan }) {
+  const peminatan = await ambilPeminatanAktif();
+  const latarBelakang = p.bagianDokumen.find((b) => b.kode === "LATAR_BELAKANG")?.isi ?? null;
+  const formula = cekFormulaJudul(p.judul, peminatan);
+  const hasilPeminatan = tentukanPeminatan(p.judul, latarBelakang, peminatan);
+  const duplikasi = cekDuplikasi(p.judul, await ambilJudulPembanding(id), peminatan);
+
+  return (
+    <Kartu judul="Rubrik prodi">
+      <div className="flex flex-col gap-2">
+        <h3 className="text-[13px] font-semibold text-neutral-900">
+          Formula judul{" "}
+          <span className={formula.lengkap ? "text-green-800" : "text-amber-800"}>
+            ({formula.komponen.filter((k) => k.ada).length}/4 komponen)
+          </span>
+        </h3>
+        <ul className="flex flex-col gap-1.5">
+          {formula.komponen.map((k) => (
+            <li key={k.kode} className="flex items-start gap-2 text-[13px]">
+              {k.ada ? (
+                <CircleCheck className="mt-0.5 size-4 shrink-0 text-green-700" aria-label="Ada" />
+              ) : (
+                <CircleX className="mt-0.5 size-4 shrink-0 text-red-700" aria-label="Tidak ditemukan" />
+              )}
+              <span>
+                <span className="font-medium text-neutral-900">{LABEL_KOMPONEN[k.kode]}</span>
+                <span className="text-neutral-600"> · {k.temuan ?? "tidak ditemukan di judul"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="flex flex-col gap-1.5 border-t border-neutral-100 pt-3">
+        <h3 className="text-[13px] font-semibold text-neutral-900">Peminatan</h3>
+        {hasilPeminatan.terpilih ? (
+          <p className="text-sm font-semibold text-brand">{hasilPeminatan.terpilih}</p>
+        ) : (
+          <p className="text-[13px] text-amber-800">
+            Tidak cocok dengan peminatan mana pun. Periksa relevansi judul atau tambah kata kunci di Pengaturan.
+          </p>
+        )}
+        {hasilPeminatan.skor
+          .filter((s) => s.cocok.length > 0)
+          .map((s) => (
+            <p key={s.nama} className="text-xs text-neutral-600">
+              {s.nama}: {s.cocok.join(", ")}
+            </p>
+          ))}
+      </div>
+
+      <div className="flex flex-col gap-2 border-t border-neutral-100 pt-3">
+        <h3 className="text-[13px] font-semibold text-neutral-900">Cek duplikasi</h3>
+        {duplikasi.length === 0 ? (
+          <p className="flex items-center gap-2 text-[13px] text-green-800">
+            <CircleCheck className="size-4" aria-hidden="true" />
+            Tidak ada judul terdahulu yang mirip.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {duplikasi.map((d) => (
+              <li
+                key={`${d.sumber}-${d.judul}`}
+                className={`rounded-lg px-3 py-2 text-[13px] ${d.identik ? "bg-red-50 text-red-900" : "bg-amber-50 text-amber-900"}`}
+              >
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <TriangleAlert className="size-3.5" aria-hidden="true" />
+                  {d.identik ? "Metode & objek identik" : `Mirip ${d.kemiripan}%`}
+                </span>
+                <span className="block">{d.judul}</span>
+                <span className="block text-xs opacity-80">
+                  {d.sumber} · kemiripan kata {d.kemiripan}%{d.metodeSama ? " · metode sama" : ""}
+                  {d.objekSama ? " · objek sama" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Kartu>
+  );
+}
+
+function KartuKeputusan({ id, p, syaratLengkap }: { id: string; p: Pengajuan; syaratLengkap: boolean }) {
   if (p.statusAnalisis !== "SELESAI") return null;
 
   return (
@@ -347,6 +468,7 @@ function KartuKeputusan({ id, p }: { id: string; p: Pengajuan }) {
         pengajuanId={id}
         keputusan={p.keputusan?.keputusan ?? null}
         catatan={p.keputusan?.catatan ?? null}
+        syaratLengkap={syaratLengkap}
       />
     </Kartu>
   );
@@ -355,16 +477,21 @@ function KartuKeputusan({ id, p }: { id: string; p: Pengajuan }) {
 async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const p = await ambilPengajuan(id);
+  const checklist = await hitungChecklistSyarat(id);
 
   return (
     <div className="flex flex-col gap-7">
       <InfoPengajuan p={p} />
       {(p.statusAnalisis === "MENUNGGU" || p.statusAnalisis === "DIPROSES") && <MuatUlangOtomatis />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <SkorKriteria p={p} />
+        <div className="flex flex-col gap-6">
+          <KartuRubrikProdi id={id} p={p} />
+          <SkorKriteria p={p} />
+        </div>
         <div className="flex flex-col gap-6">
           <HasilRingkas p={p} />
-          <KartuKeputusan id={id} p={p} />
+          <KartuSyarat id={id} checklist={checklist} />
+          <KartuKeputusan id={id} p={p} syaratLengkap={checklist.lengkap} />
           <CakupanDanBagian p={p} />
         </div>
       </div>
