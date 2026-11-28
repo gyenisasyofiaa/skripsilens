@@ -57,13 +57,13 @@ async function KartuRingkasan() {
   await wajibMasuk();
 
   const [total, menunggu, selesai] = await Promise.all([
-    prisma.pengajuan.count(),
+    prisma.ajuan.count(),
     prisma.pengajuan.count({
-      where: { statusAnalisis: "SELESAI", keputusan: { is: null } },
+      where: { arsip: false, statusAnalisis: "SELESAI", keputusan: { is: null } },
     }),
     prisma.pengajuan.findMany({
-      where: { statusAnalisis: "SELESAI", rekomendasi: { not: null } },
-      select: { id: true, judul: true, rekomendasi: true },
+      where: { arsip: false, statusAnalisis: "SELESAI", rekomendasi: { not: null } },
+      select: { id: true, ajuanId: true, judul: true, rekomendasi: true },
     }),
   ]);
 
@@ -116,11 +116,12 @@ async function DaftarTerbaru() {
   await wajibMasuk();
 
   const terbaru = await prisma.pengajuan.findMany({
-    where: { statusAnalisis: "SELESAI" },
+    where: { arsip: false, statusAnalisis: "SELESAI" },
     orderBy: { dibuatPada: "desc" },
     take: JUMLAH_TERBARU,
     select: {
       id: true,
+      ajuanId: true,
       namaMahasiswa: true,
       nim: true,
       judul: true,
@@ -131,7 +132,7 @@ async function DaftarTerbaru() {
   });
 
   const akhir = await hitungRekomendasiAkhir(
-    terbaru.flatMap((p) => (p.rekomendasi ? [{ id: p.id, judul: p.judul, rekomendasi: p.rekomendasi }] : [])),
+    terbaru.flatMap((p) => (p.rekomendasi ? [{ id: p.id, ajuanId: p.ajuanId, judul: p.judul, rekomendasi: p.rekomendasi }] : [])),
   );
 
   const daftar: RingkasanPengajuan[] = terbaru.flatMap((p) =>

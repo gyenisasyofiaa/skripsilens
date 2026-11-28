@@ -8,9 +8,9 @@ import { Kolom, TombolKirim } from "@/components/ui/Form";
 import { useToastHasil } from "@/components/ui/Toast";
 import { STATE_AWAL } from "@/lib/validasi";
 
-type Props = { id: string; nama: string; nim: string; pembimbing: string | null; judul: string };
+type Props = { id: string; nama: string; nim: string; pembimbing: string | null };
 
-export default function FormUbahPengajuan({ id, nama, nim, pembimbing, judul }: Props) {
+export default function FormUbahPengajuan({ id, nama, nim, pembimbing }: Props) {
   const [state, kirim] = useActionState(ubahPengajuan, STATE_AWAL);
   const tutup = useTutupDialog();
   useToastHasil(state);
@@ -32,13 +32,9 @@ export default function FormUbahPengajuan({ id, nama, nim, pembimbing, judul }: 
         galat={state.galat?.pembimbing}
         petunjuk="Boleh dikosongkan."
       />
-      <div className="flex flex-col gap-1 rounded-lg bg-neutral-50 px-3 py-2.5">
-        <span className="text-xs font-semibold text-neutral-700">Judul (tidak dapat diubah)</span>
-        <span className="text-[13px] leading-relaxed text-neutral-700">{judul}</span>
-        <span className="text-xs text-neutral-600">
-          Skor dihitung dari judul ini. Jika judul berubah, buat Analisis Baru agar dinilai ulang.
-        </span>
-      </div>
+      <p className="rounded-lg bg-neutral-50 px-3 py-2.5 text-xs leading-relaxed text-neutral-600">
+        Judul tidak dapat diubah karena skor dihitung dari judul yang diunggah. Judul baru diajukan lewat Unggah revisi.
+      </p>
       <TombolKirim memproses="Menyimpan..." className="self-start" ikon={<Save className="size-4" aria-hidden="true" />}>
         Simpan perubahan
       </TombolKirim>

@@ -33,10 +33,11 @@ type FormKeputusanProps = {
   pengajuanId: string;
   keputusan: JenisKeputusan | null;
   catatan: string | null;
-  syaratLengkap: boolean;
+  /** Jika diisi, pilihan Disetujui dinonaktifkan dengan alasan ini. */
+  alasanTidakBisaSetuju: string | null;
 };
 
-export default function FormKeputusan({ pengajuanId, keputusan, catatan, syaratLengkap }: FormKeputusanProps) {
+export default function FormKeputusan({ pengajuanId, keputusan, catatan, alasanTidakBisaSetuju }: FormKeputusanProps) {
   const [state, aksi, menyimpan] = useActionState(simpanKeputusan.bind(null, pengajuanId), STATE_AWAL);
   useToastHasil(state);
   const keputusanTerpilih = state.nilai?.keputusan ?? keputusan;
@@ -59,14 +60,14 @@ export default function FormKeputusan({ pengajuanId, keputusan, catatan, syaratL
               name="keputusan"
               value={pilihan.nilai}
               defaultChecked={keputusanTerpilih === pilihan.nilai}
-              disabled={menyimpan || (pilihan.nilai === "DISETUJUI" && !syaratLengkap)}
+              disabled={menyimpan || (pilihan.nilai === "DISETUJUI" && Boolean(alasanTidakBisaSetuju))}
               className="mt-0.5 size-4 accent-brand"
             />
             <span className="flex flex-col">
               <span className="text-sm font-semibold text-neutral-900">{pilihan.label}</span>
               <span className="text-xs text-neutral-600">
-                {pilihan.nilai === "DISETUJUI" && !syaratLengkap
-                  ? "Tidak tersedia: syarat akademik belum lengkap."
+                {pilihan.nilai === "DISETUJUI" && alasanTidakBisaSetuju
+                  ? `Tidak tersedia: ${alasanTidakBisaSetuju}`
                   : pilihan.deskripsi}
               </span>
             </span>

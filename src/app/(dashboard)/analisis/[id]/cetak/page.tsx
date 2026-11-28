@@ -44,7 +44,15 @@ async function Laporan({ params }: { params: Promise<{ id: string }> }) {
       bagianDokumen: { select: { kode: true, isi: true } },
       skorKriteria: { orderBy: { bobot: "desc" } },
       keputusan: { include: { diputuskanOleh: { select: { nama: true } } } },
-      riwayatVersi: { orderBy: { versiKe: "asc" } },
+      ajuan: {
+        select: {
+          judul: {
+            where: { arsip: true },
+            orderBy: [{ putaran: "asc" }, { urutan: "asc" }],
+            select: { id: true, putaran: true, urutan: true, judul: true, skorTotal: true, dibuatPada: true, keputusan: { select: { keputusan: true, catatan: true } } },
+          },
+        },
+      },
     },
   });
   if (!p) notFound();
@@ -52,7 +60,7 @@ async function Laporan({ params }: { params: Promise<{ id: string }> }) {
   const [checklist, peminatan, pembanding] = await Promise.all([
     hitungChecklistSyarat(id),
     ambilPeminatanAktif(),
-    ambilJudulPembanding(id),
+    ambilJudulPembanding(p.ajuanId),
   ]);
   const formula = cekFormulaJudul(p.judul, peminatan);
   const duplikasi = cekDuplikasi(p.judul, pembanding, peminatan);
@@ -92,25 +100,29 @@ async function Laporan({ params }: { params: Promise<{ id: string }> }) {
             <Baris label="Judul">{p.judul}</Baris>
             <Baris label="Calon pembimbing">{p.pembimbing ?? "—"}</Baris>
             <Baris label="Tanggal diajukan">{formatTanggalWaktu.format(p.dibuatPada)} WIB</Baris>
-            {p.versiKe > 1 && (
-              <Baris label="Pengajuan ke-">
-                {p.versiKe} (diunggah {formatTanggalWaktu.format(p.versiDiajukanPada)} WIB)
-              </Baris>
-            )}
+            <Baris label="Pengajuan ke- / judul ke-">
+              {p.putaran} / Judul {p.urutan}
+              {p.arsip ? " (riwayat)" : ""}
+            </Baris>
             <Baris label="Peminatan terdeteksi">{tentukanPeminatan(p.judul, latarBelakang, peminatan).terpilih ?? "Tidak cocok"}</Baris>
           </dl>
         </Bagian>
 
-        {p.riwayatVersi.length > 0 && (
+        {p.ajuan.judul.filter((v) => v.id !== p.id).length > 0 && (
           <Bagian judul="Riwayat pengajuan sebelumnya">
             <ol className="flex flex-col gap-1.5 text-sm">
-              {p.riwayatVersi.map((v) => (
-                <li key={v.versiKe}>
-                  <span className="font-semibold">Pengajuan ke-{v.versiKe}</span> ({formatTanggalWaktu.format(v.diajukanPada)}):{" "}
-                  {v.judul}. Skor {v.skorTotal ?? "—"}/100, keputusan {v.keputusan ? LABEL_KEPUTUSAN_CETAK[v.keputusan] : "belum ada"}
-                  {v.catatan ? `. Catatan: ${v.catatan}` : ""}
-                </li>
-              ))}
+              {p.ajuan.judul
+                .filter((v) => v.id !== p.id)
+                .map((v) => (
+                  <li key={v.id}>
+                    <span className="font-semibold">
+                      Pengajuan ke-{v.putaran}, Judul {v.urutan}
+                    </span>{" "}
+                    ({formatTanggalWaktu.format(v.dibuatPada)}): {v.judul}. Skor {v.skorTotal ?? "—"}/100, keputusan{" "}
+                    {v.keputusan ? LABEL_KEPUTUSAN_CETAK[v.keputusan.keputusan] : "belum ada"}
+                    {v.keputusan?.catatan ? `. Catatan: ${v.keputusan.catatan}` : ""}
+                  </li>
+                ))}
             </ol>
           </Bagian>
         )}

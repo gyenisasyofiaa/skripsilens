@@ -2,17 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CircleCheck, CircleDashed, CircleX, FileText, History, Lock, Printer, TriangleAlert, Upload } from "lucide-react";
-import FormUbahPengajuan from "@/components/pengajuan/FormUbahPengajuan";
-import FormUnggahRevisi from "@/components/pengajuan/FormUnggahRevisi";
-import RiwayatVersi, { bacaSkorArsip, type ItemVersi } from "@/components/pengajuan/RiwayatVersi";
-import { MAKS_PENGAJUAN_DEFAULT, bolehDihapus, bolehDiubah, bolehUnggahRevisi, labelVersi } from "@/lib/aturan-pengajuan";
+import { ArrowLeft, CircleCheck, CircleDashed, CircleX, FileText, History, Printer, TriangleAlert } from "lucide-react";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
-import Dialog from "@/components/ui/Dialog";
-import TombolHapus from "@/components/ui/TombolHapus";
-import { punyaIzin, type Peran } from "@/lib/izin";
+import { punyaIzin } from "@/lib/izin";
 import { wajibIzin } from "@/server/auth/sesi";
-import { hapusPengajuan } from "@/app/(dashboard)/pengajuan/actions";
 import ChecklistSyarat from "@/components/analisis/ChecklistSyarat";
 import FormKeputusan from "@/components/analisis/FormKeputusan";
 import MuatUlangOtomatis from "@/components/analisis/MuatUlangOtomatis";
@@ -34,7 +27,7 @@ import {
   LABEL_SINKRON,
   tentukanRekomendasiAkhir,
 } from "@/lib/rekomendasi-akhir";
-import { ambilPengaturanAktif, ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
+import { ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
 import { ambilJudulPembanding } from "@/server/syarat/judul";
 import type { StatusKeputusan } from "@/types/analisis";
 
@@ -107,9 +100,11 @@ async function ambilPengajuan(id: string) {
       dibuatPada: true,
       modelVersi: true,
       promptVersi: true,
-      versiKe: true,
-      versiDiajukanPada: true,
-      riwayatVersi: { orderBy: { versiKe: "desc" } },
+      ajuanId: true,
+      putaran: true,
+      urutan: true,
+      arsip: true,
+      ajuan: { select: { putaranKe: true, judul: { where: { arsip: false }, select: { id: true } } } },
       bagianDokumen: { select: { kode: true, isi: true } },
       skorKriteria: {
         orderBy: { bobot: "desc" },
@@ -145,20 +140,16 @@ function Kartu({ judul, children }: { judul: string; children: React.ReactNode }
   );
 }
 
-function AksiPengajuan({ id, p, peran, maks }: { id: string; p: Pengajuan; peran: Peran; maks: number }) {
-  const keputusan = p.keputusan?.keputusan ?? null;
+function AksiPengajuan({ id, p }: { id: string; p: Pengajuan }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {bolehUnggahRevisi(keputusan, p.versiKe, maks) && punyaIzin(peran, "pengajuan:buat") && (
-        <Dialog
-          judul={`Unggah revisi (pengajuan ke-${p.versiKe + 1})`}
-          label="Unggah revisi"
-          tampilan="utama"
-          ikon={<Upload className="size-4" aria-hidden="true" />}
-        >
-          <FormUnggahRevisi id={id} judul={p.judul} versiBerikut={p.versiKe + 1} catatanKaprodi={p.keputusan?.catatan ?? null} />
-        </Dialog>
-      )}
+      <Link
+        href={`/pengajuan/${p.ajuanId}`}
+        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-semibold text-neutral-800 hover:bg-neutral-50"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Semua judul {p.namaMahasiswa}
+      </Link>
       {p.statusAnalisis === "SELESAI" && (
         <Link
           href={`/analisis/${id}/cetak`}
@@ -169,31 +160,6 @@ function AksiPengajuan({ id, p, peran, maks }: { id: string; p: Pengajuan; peran
           Cetak / PDF
         </Link>
       )}
-      {punyaIzin(peran, "pengajuan:ubah") && bolehDiubah(keputusan) && (
-        <Dialog judul="Ubah data pengajuan" label="Ubah data" tampilan="tombol">
-          <FormUbahPengajuan id={id} nama={p.namaMahasiswa} nim={p.nim} pembimbing={p.pembimbing} judul={p.judul} />
-        </Dialog>
-      )}
-      {!bolehDiubah(keputusan) && (
-        <span className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-neutral-100 px-3 text-[13px] text-neutral-700">
-          <Lock className="size-4" aria-hidden="true" />
-          Sudah disetujui, data dikunci
-        </span>
-      )}
-      {punyaIzin(peran, "pengajuan:hapus") && bolehDihapus(p) && (
-        <TombolHapus
-          aksi={hapusPengajuan}
-          data={{ id, kembali: "1" }}
-          tampilan="tombol"
-          label="Hapus"
-          judul="Hapus pengajuan ini?"
-          pesan={
-            <>
-              Pengajuan <strong>{p.namaMahasiswa}</strong> beserta file PDF, skor, dan keputusannya akan dihapus permanen.
-            </>
-          }
-        />
-      )}
     </div>
   );
 }
@@ -203,9 +169,7 @@ function InfoPengajuan({ p }: { p: Pengajuan }) {
   const info = [
     { label: "Mahasiswa", nilai: `${p.namaMahasiswa} · ${p.nim}` },
     { label: "Calon pembimbing", nilai: p.pembimbing ?? "—" },
-    p.versiKe > 1
-      ? { label: `Pengajuan ke-${p.versiKe} diunggah`, nilai: formatTanggal.format(p.versiDiajukanPada) }
-      : { label: "Diajukan", nilai: formatTanggal.format(p.dibuatPada) },
+    { label: "Diajukan", nilai: formatTanggal.format(p.dibuatPada) },
   ];
 
   return (
@@ -215,12 +179,11 @@ function InfoPengajuan({ p }: { p: Pengajuan }) {
           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>
             {status.label}
           </span>
-          {p.versiKe > 1 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-800">
-              <History className="size-3.5" aria-hidden="true" />
-              Pengajuan ke-{p.versiKe} · {labelVersi(p.versiKe)}
-            </span>
-          )}
+          <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-800">
+            <History className="size-3.5" aria-hidden="true" />
+            Judul {p.urutan} · Pengajuan ke-{p.putaran}
+            {p.arsip ? " (riwayat)" : ""}
+          </span>
         </div>
         <h1 className="max-w-4xl text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">{p.judul}</h1>
       </div>
@@ -590,23 +553,27 @@ function KartuRubrikProdi({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan
 function KartuKeputusan({
   id,
   p,
-  syaratLengkap,
+  alasanTidakBisaSetuju,
   bolehMemutuskan,
 }: {
   id: string;
   p: Pengajuan;
-  syaratLengkap: boolean;
+  alasanTidakBisaSetuju: string | null;
   bolehMemutuskan: boolean;
 }) {
   if (p.statusAnalisis !== "SELESAI") return null;
 
-  if (!bolehMemutuskan) {
+  if (!bolehMemutuskan || p.arsip) {
     const k = KEPUTUSAN[p.keputusan?.keputusan ?? "MENUNGGU"];
     return (
       <Kartu judul="Keputusan Kaprodi">
         <p className={`text-sm ${k.className}`}>{k.label}</p>
         {p.keputusan?.catatan && <p className="text-[13px] leading-relaxed text-neutral-700">{p.keputusan.catatan}</p>}
-        <p className="text-xs text-neutral-600">Keputusan resmi hanya dapat ditetapkan oleh akun Kaprodi.</p>
+        <p className="text-xs text-neutral-600">
+          {p.arsip
+            ? `Judul ini dari pengajuan ke-${p.putaran} (riwayat), sehingga keputusannya tidak dapat diubah.`
+            : "Keputusan resmi hanya dapat ditetapkan oleh akun Kaprodi."}
+        </p>
       </Kartu>
     );
   }
@@ -624,7 +591,7 @@ function KartuKeputusan({
         pengajuanId={id}
         keputusan={p.keputusan?.keputusan ?? null}
         catatan={p.keputusan?.catatan ?? null}
-        syaratLengkap={syaratLengkap}
+        alasanTidakBisaSetuju={alasanTidakBisaSetuju}
       />
     </Kartu>
   );
@@ -636,57 +603,37 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
   // ID bukan UUID (misal URL diketik salah) langsung ke halaman 404, tanpa query ke database.
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const p = await ambilPengajuan(id);
-  const [checklist, peminatan, pembanding, jumlahRepository, pengaturan] = await Promise.all([
+  const [checklist, peminatan, pembanding, jumlahRepository, disetujuiLain] = await Promise.all([
     hitungChecklistSyarat(id),
     ambilPeminatanAktif(),
-    ambilJudulPembanding(id),
+    // Judul lain dalam pengajuan yang sama (termasuk riwayatnya) tidak dianggap duplikat.
+    ambilJudulPembanding(p.ajuanId),
     prisma.judulTerdahulu.count(),
-    ambilPengaturanAktif(),
+    prisma.pengajuan.findFirst({
+      where: { ajuanId: p.ajuanId, arsip: false, id: { not: id }, keputusan: { is: { keputusan: "DISETUJUI" } } },
+      select: { urutan: true },
+    }),
   ]);
-  const maks = pengaturan?.maksPengajuan ?? MAKS_PENGAJUAN_DEFAULT;
-  // Pembanding duplikasi tidak memuat pengajuan ini sendiri maupun versi lamanya (arsip
-  // versi ada di tabel terpisah), jadi judul revisi tidak dianggap duplikat dirinya sendiri.
   const duplikasi = cekDuplikasi(p.judul, pembanding, peminatan);
   const identik = duplikasi.find((d) => d.identik);
-  const versi: ItemVersi[] = [
-    {
-      versiKe: p.versiKe,
-      saatIni: true,
-      judul: p.judul,
-      namaFile: p.namaFile,
-      diajukanPada: p.versiDiajukanPada,
-      skorTotal: p.skorTotal,
-      rekomendasi: p.rekomendasi,
-      skorKriteria: p.skorKriteria,
-      keputusan: p.keputusan?.keputusan ?? "MENUNGGU",
-      catatan: p.keputusan?.catatan ?? null,
-      diputuskanPada: p.keputusan?.diputuskanPada ?? null,
-      diputuskanOleh: p.keputusan?.diputuskanOleh?.nama ?? null,
-    },
-    ...p.riwayatVersi.map((v): ItemVersi => ({
-      versiKe: v.versiKe,
-      saatIni: false,
-      judul: v.judul,
-      namaFile: v.namaFile,
-      diajukanPada: v.diajukanPada,
-      skorTotal: v.skorTotal,
-      rekomendasi: v.rekomendasi,
-      skorKriteria: bacaSkorArsip(v.skorKriteria),
-      keputusan: v.keputusan ?? "MENUNGGU",
-      catatan: v.catatan,
-      diputuskanPada: v.diputuskanPada,
-      diputuskanOleh: v.diputuskanOlehNama,
-    })),
-  ];
-  const menungguRevisi = p.keputusan?.keputusan === "REVISI" && p.versiKe < maks;
-  const batasTercapai = p.keputusan?.keputusan === "REVISI" && p.versiKe >= maks;
+  const alasanTidakBisaSetuju = disetujuiLain
+    ? `Judul ${disetujuiLain.urutan} sudah disetujui (hanya satu judul per pengajuan).`
+    : checklist.lengkap
+      ? null
+      : "syarat akademik belum lengkap.";
 
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-4">
-        <Breadcrumbs item={[{ label: "Daftar Pengajuan", href: "/pengajuan" }, { label: p.namaMahasiswa }]} />
+        <Breadcrumbs
+          item={[
+            { label: "Daftar Pengajuan", href: "/pengajuan" },
+            { label: p.namaMahasiswa, href: `/pengajuan/${p.ajuanId}` },
+            { label: p.arsip ? `Pengajuan ke-${p.putaran} · Judul ${p.urutan}` : `Judul ${p.urutan}` },
+          ]}
+        />
         <InfoPengajuan p={p} />
-        <AksiPengajuan id={id} p={p} peran={pengguna.peran} maks={maks} />
+        <AksiPengajuan id={id} p={p} />
       </div>
       {identik && (
         <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -696,28 +643,21 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
           </span>
         </p>
       )}
-      {menungguRevisi && (
-        <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      {p.arsip && (
+        <p className="flex items-start gap-2 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900">
           <History className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            <span className="font-semibold">Menunggu revisi dari mahasiswa.</span> Setelah mahasiswa menyerahkan perbaikan,
-            klik <strong>Unggah revisi</strong>. Pengajuan ini tetap sama, dan versi sekarang masuk ke Riwayat pengajuan.
-          </span>
-        </p>
-      )}
-      {batasTercapai && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>
-            <span className="font-semibold">Batas {maks} kali pengajuan sudah tercapai.</span> Revisi tidak dapat diunggah lagi.
-            Tetapkan keputusan akhir (Disetujui atau Ditolak) untuk pengajuan ini.
+            Ini judul dari <span className="font-semibold">pengajuan ke-{p.putaran}</span> (riwayat, hanya-baca). Mahasiswa sudah
+            mengunggah pengajuan ke-{p.ajuan.putaranKe}.{" "}
+            <Link href={`/pengajuan/${p.ajuanId}`} className="font-semibold underline">
+              Lihat pengajuan terbaru
+            </Link>
           </span>
         </p>
       )}
       {(p.statusAnalisis === "MENUNGGU" || p.statusAnalisis === "DIPROSES") && <MuatUlangOtomatis />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
-          {versi.length > 1 && <RiwayatVersi versi={versi} />}
           <KartuRiwayat
             duplikasi={duplikasi}
             jumlahRepository={jumlahRepository}
@@ -732,7 +672,7 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
           <KartuKeputusan
             id={id}
             p={p}
-            syaratLengkap={checklist.lengkap}
+            alasanTidakBisaSetuju={alasanTidakBisaSetuju}
             bolehMemutuskan={punyaIzin(pengguna.peran, "keputusan:tetapkan")}
           />
           <CakupanDanBagian p={p} />

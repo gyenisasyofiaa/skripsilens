@@ -63,12 +63,16 @@ export type BarisPengajuan = {
   duplikat: boolean;
   keputusan: StatusKeputusan;
   catatanKeputusan: string | null;
-  /** 1 = pengajuan pertama, 2 = revisi ke-1, dst. */
-  versiKe: number;
+  ajuanId: string;
+  /** Pengajuan ke-berapa (1 = pertama, 2 = revisi ke-1, dst.). */
+  putaran: number;
+  /** Judul ke-berapa di dalam pengajuan itu. */
+  urutan: number;
+  arsip: boolean;
   dibuatPada: Date;
 };
 
-/** Ambil daftar pengajuan sesuai filter. `semua: true` dipakai ekspor (tanpa pembagian halaman). */
+/** Ambil daftar judul (semua putaran) sesuai filter, untuk ekspor. `semua: true` dipakai ekspor (tanpa pembagian halaman). */
 export async function ambilDaftarPengajuan(p: ParamDaftar, { semua = false } = {}) {
   const where = bangunWhere(p);
   const urut = pilihDari(p.urut, Object.keys(URUTAN_PENGAJUAN) as KunciUrutan[], "terbaru");
@@ -90,7 +94,10 @@ export async function ambilDaftarPengajuan(p: ParamDaftar, { semua = false } = {
         statusAnalisis: true,
         skorTotal: true,
         rekomendasi: true,
-        versiKe: true,
+        ajuanId: true,
+        putaran: true,
+        urutan: true,
+        arsip: true,
         dibuatPada: true,
         keputusan: { select: { keputusan: true, catatan: true } },
       },
@@ -98,7 +105,7 @@ export async function ambilDaftarPengajuan(p: ParamDaftar, { semua = false } = {
   ]);
 
   const akhir = await hitungRekomendasiAkhir(
-    baris.flatMap((b) => (b.rekomendasi ? [{ id: b.id, judul: b.judul, rekomendasi: b.rekomendasi }] : [])),
+    baris.flatMap((b) => (b.rekomendasi ? [{ id: b.id, ajuanId: b.ajuanId, judul: b.judul, rekomendasi: b.rekomendasi }] : [])),
   );
 
   const daftar: BarisPengajuan[] = baris.map(({ keputusan, ...b }) => ({

@@ -1,27 +1,41 @@
 /**
- * Aturan ubah/hapus pengajuan. Dipakai server action (penentu utama) dan halaman
- * (untuk menyembunyikan tombol yang tidak berlaku).
+ * Aturan pengajuan (ubah, hapus, revisi) yang dipakai server action/API (penentu utama)
+ * dan halaman (untuk menyembunyikan tombol yang tidak berlaku).
+ *
+ * Istilah: satu "pengajuan" (model Ajuan) berisi 1–3 "judul" (model Pengajuan) per putaran.
  */
-type JenisKeputusan = "DISETUJUI" | "REVISI" | "DITOLAK";
-
-/** Data identitas dikunci setelah pengajuan disetujui. */
-export function bolehDiubah(keputusan: JenisKeputusan | null | undefined) {
-  return keputusan !== "DISETUJUI";
-}
-
-/** Hapus hanya untuk salah input: belum ada keputusan sama sekali, termasuk di versi lama. */
-export function bolehDihapus(p: { keputusan: unknown; riwayatVersi: unknown[] } | { keputusan: unknown; versiKe: number }) {
-  if (p.keputusan) return false;
-  return "versiKe" in p ? p.versiKe === 1 : p.riwayatVersi.length === 0;
-}
+export type JenisKeputusan = "DISETUJUI" | "REVISI" | "DITOLAK";
 
 export const MAKS_PENGAJUAN_DEFAULT = 3;
+export const MAKS_JUDUL_DEFAULT = 3;
 
-/** Unggah revisi hanya bila keputusan terakhir Kaprodi adalah Revisi dan batas pengajuan belum tercapai. */
-export function bolehUnggahRevisi(keputusan: JenisKeputusan | null | undefined, versiKe = 1, maks = MAKS_PENGAJUAN_DEFAULT) {
-  return keputusan === "REVISI" && versiKe < maks;
+/**
+ * Status gabungan satu putaran dari keputusan tiap judulnya:
+ * ada yang disetujui → DISETUJUI; ada yang direvisi → REVISI;
+ * semua ditolak → DITOLAK; selain itu masih menunggu (null).
+ */
+export function hitungStatusAjuan(keputusanJudul: (JenisKeputusan | null | undefined)[]): JenisKeputusan | null {
+  if (keputusanJudul.includes("DISETUJUI")) return "DISETUJUI";
+  if (keputusanJudul.includes("REVISI")) return "REVISI";
+  if (keputusanJudul.length > 0 && keputusanJudul.every((k) => k === "DITOLAK")) return "DITOLAK";
+  return null;
 }
 
-export function labelVersi(versiKe: number) {
-  return versiKe <= 1 ? "Pengajuan pertama" : `Revisi ke-${versiKe - 1}`;
+/** Data identitas dikunci setelah salah satu judul disetujui. */
+export function bolehDiubah(status: JenisKeputusan | null | undefined) {
+  return status !== "DISETUJUI";
+}
+
+/** Hapus hanya untuk salah input: belum ada keputusan sama sekali di judul mana pun, termasuk putaran lama. */
+export function bolehDihapus(adaKeputusan: boolean) {
+  return !adaKeputusan;
+}
+
+/** Unggah revisi hanya bila status pengajuan Revisi dan batas pengajuan belum tercapai. */
+export function bolehUnggahRevisi(status: JenisKeputusan | null | undefined, putaranKe: number, maks = MAKS_PENGAJUAN_DEFAULT) {
+  return status === "REVISI" && putaranKe < maks;
+}
+
+export function labelPutaran(putaranKe: number) {
+  return putaranKe <= 1 ? "Pengajuan pertama" : `Revisi ke-${putaranKe - 1}`;
 }

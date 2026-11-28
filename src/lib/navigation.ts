@@ -29,7 +29,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Analisis",
     items: [
       { label: "Daftar Pengajuan", href: "/pengajuan", icon: ListChecks, kind: "page" },
-      { label: "Analisis Baru", href: "/analisis/baru", icon: FilePlus, kind: "page", izin: "pengajuan:buat" },
+      { label: "Pengajuan Baru", href: "/analisis/baru", icon: FilePlus, kind: "page", izin: "pengajuan:buat" },
     ],
   },
   {

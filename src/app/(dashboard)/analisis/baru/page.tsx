@@ -1,12 +1,15 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import UploadForm from "@/components/analisis/UploadForm";
+import { ambilBatasPengajuan } from "@/server/ajuan";
+import { wajibIzin } from "@/server/auth/sesi";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { KRITERIA, labelKebutuhan } from "@/lib/kriteria";
 import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 
 export const metadata: Metadata = {
-  title: "Analisis Baru",
+  title: "Pengajuan Baru",
 };
 
 const ATURAN: { status: StatusRekomendasiAkhir; syarat: string }[] = [
@@ -15,20 +18,28 @@ const ATURAN: { status: StatusRekomendasiAkhir; syarat: string }[] = [
   { status: "DITOLAK", syarat: "Judul sudah pernah diteliti (duplikat), isi tidak sinkron (skor di bawah 50), atau bagian Latar Belakang tidak ditemukan." },
 ];
 
+async function FormPengajuan() {
+  await wajibIzin("pengajuan:buat");
+  const { maksJudul } = await ambilBatasPengajuan();
+  return <UploadForm maksJudul={maksJudul} />;
+}
+
 export default function AnalisisBaruPage() {
   return (
     <div className="flex flex-col gap-7">
       <header className="flex flex-col gap-2">
-        <Breadcrumbs item={[{ label: "Daftar Pengajuan", href: "/pengajuan" }, { label: "Analisis Baru" }]} />
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">Analisis Baru</h1>
+        <Breadcrumbs item={[{ label: "Daftar Pengajuan", href: "/pengajuan" }, { label: "Pengajuan Baru" }]} />
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">Pengajuan Baru</h1>
         <p className="max-w-3xl text-[15px] leading-relaxed text-neutral-600">
-          Isi data singkat mahasiswa dan unggah Bab 1 dalam format PDF berteks (bukan hasil scan). Dokumen boleh
-          berisi Bab 1 lengkap atau minimal bagian Latar Belakang.
+          Isi data singkat mahasiswa, lalu masukkan 1 sampai 3 judul (batasnya diatur di Pengaturan Syarat). Setiap judul diunggah bersama Bab 1-nya
+          dalam format PDF berteks (bukan hasil scan), berisi Bab 1 lengkap atau minimal bagian Latar Belakang.
         </p>
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <UploadForm />
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />}>
+          <FormPengajuan />
+        </Suspense>
 
         <aside aria-label="Informasi penilaian" className="flex flex-col gap-4">
           <section className="flex flex-col gap-3.5 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">

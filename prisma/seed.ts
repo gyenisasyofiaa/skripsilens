@@ -28,44 +28,98 @@ const HARI = 24 * 60 * 60 * 1000;
 
 type SkorContoh = { kode: string; nama: string; bobot: number; skor: number; saran: string };
 
+type JudulContoh = {
+  judul: string;
+  file: string;
+  cakupan: "BAB1_LENGKAP" | "LATAR_BELAKANG";
+  skorTotal: number;
+  rekomendasi: StatusRekomendasi;
+  skorKriteria: SkorContoh[];
+  latarBelakang?: string;
+  keputusan?: { jenis: "DISETUJUI" | "REVISI" | "DITOLAK"; catatan: string; hariLalu: number };
+};
+
+const LB_NADIA_REVISI =
+  "Persaingan usaha kuliner, khususnya toko kue, semakin ketat seiring bertambahnya jumlah pelaku usaha baru. Pelaku usaha kini banyak memanfaatkan promosi melalui media sosial seperti Instagram, TikTok, dan WhatsApp untuk menjangkau konsumen.\nToko Kue Manis Sari telah melakukan promosi media sosial sejak dua tahun terakhir melalui unggahan foto produk, video singkat, dan potongan harga khusus pengikut. Namun minat beli konsumen yang melihat promosi tersebut belum meningkat sesuai harapan pemilik toko.\nPenelitian ini menggunakan pendekatan kuantitatif. Data dikumpulkan melalui kuesioner kepada pengikut akun media sosial Toko Kue Manis Sari dan dianalisis menggunakan regresi linier sederhana untuk mengetahui pengaruh promosi media sosial terhadap minat beli konsumen.";
+
 /**
- * Contoh alur revisi: pengajuan ke-1 diputuskan REVISI, lalu mahasiswa mengunggah
- * pengajuan ke-2 (id pengajuan tetap). Versi ke-1 disimpan di tabel versi_pengajuan.
+ * Contoh alur lengkap untuk satu mahasiswa: pengajuan ke-1 berisi 2 judul (Revisi dan Ditolak),
+ * lalu pengajuan ke-2 berisi 2 judul baru yang menunggu keputusan. Id pengajuan tetap sama.
  */
-const REVISI_CONTOH: Record<
-  string,
-  {
-    versi1: { skorKriteria: SkorContoh[]; catatan: string; diajukanHariLalu: number; diputuskanHariLalu: number };
-    versi2: { file: string; judul: string; latarBelakang: string; skorTotal: number; rekomendasi: StatusRekomendasi; skorKriteria: SkorContoh[]; diajukanHariLalu: number };
-  }
-> = {
-  "2101073": {
-    versi1: {
-      diajukanHariLalu: 14,
-      diputuskanHariLalu: 12,
-      catatan:
-        "Latar belakang membahas harga dan kualitas produk, padahal judul tentang promosi media sosial. Perbaiki latar belakang agar fokus pada promosi media sosial dan minat beli.",
-      skorKriteria: [
-        { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 40, saran: "Latar belakang belum membahas promosi media sosial yang disebut di judul." },
-        { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 90, saran: "Objek Toko Kue Manis Sari sudah konsisten." },
-        { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 55, saran: "Variabel di metode (harga, kualitas produk) tidak sama dengan variabel di judul." },
+const PUTARAN_CONTOH: Record<string, { hariLalu: number; judul: JudulContoh[] }[]> = {
+  "2101073": [
+    {
+      hariLalu: 14,
+      judul: [
+        {
+          judul: "Pengaruh Promosi Media Sosial terhadap Minat Beli Konsumen pada Toko Kue Manis Sari",
+          file: "07-latar-belakang-tidak-sinkron.pdf",
+          cakupan: "LATAR_BELAKANG",
+          skorTotal: 56,
+          rekomendasi: "TIDAK_SINKRON",
+          keputusan: {
+            jenis: "REVISI",
+            hariLalu: 12,
+            catatan:
+              "Latar belakang membahas harga dan kualitas produk, padahal judul tentang promosi media sosial. Perbaiki latar belakang agar fokus pada promosi media sosial dan minat beli.",
+          },
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 40, saran: "Latar belakang belum membahas promosi media sosial yang disebut di judul." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 90, saran: "Objek Toko Kue Manis Sari sudah konsisten." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 55, saran: "Variabel di metode (harga, kualitas produk) tidak sama dengan variabel di judul." },
+          ],
+        },
+        {
+          judul: "Pengaruh Harga dan Kualitas Produk terhadap Keputusan Pembelian pada Toko Kue Manis Sari",
+          file: "07-latar-belakang-tidak-sinkron.pdf",
+          cakupan: "LATAR_BELAKANG",
+          skorTotal: 78,
+          rekomendasi: "DITERIMA",
+          keputusan: {
+            jenis: "DITOLAK",
+            hariLalu: 12,
+            catatan: "Topik harga dan kualitas produk terhadap keputusan pembelian sudah sangat umum. Pilih fokus yang lebih baru.",
+          },
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 80, saran: "Latar belakang sudah membahas harga dan kualitas produk." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 90, saran: "Objek konsisten." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 70, saran: "Regresi linier berganda sesuai dengan dua variabel bebas." },
+          ],
+        },
       ],
     },
-    versi2: {
-      file: "08-latar-belakang-revisi.pdf",
-      latarBelakang:
-        "Persaingan usaha kuliner, khususnya toko kue, semakin ketat seiring bertambahnya jumlah pelaku usaha baru. Pelaku usaha kini banyak memanfaatkan promosi melalui media sosial seperti Instagram, TikTok, dan WhatsApp untuk menjangkau konsumen.\nToko Kue Manis Sari telah melakukan promosi media sosial sejak dua tahun terakhir melalui unggahan foto produk, video singkat, dan potongan harga khusus pengikut. Namun minat beli konsumen yang melihat promosi tersebut belum meningkat sesuai harapan pemilik toko.\nPenelitian ini menggunakan pendekatan kuantitatif. Data dikumpulkan melalui kuesioner kepada pengikut akun media sosial Toko Kue Manis Sari dan dianalisis menggunakan regresi linier sederhana untuk mengetahui pengaruh promosi media sosial terhadap minat beli konsumen.",
-      judul: "Pengaruh Promosi Media Sosial terhadap Minat Beli Konsumen pada Toko Kue Manis Sari Padang",
-      skorTotal: 84,
-      rekomendasi: "DITERIMA",
-      diajukanHariLalu: 2,
-      skorKriteria: [
-        { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 85, saran: "Latar belakang sudah fokus pada promosi media sosial dan minat beli." },
-        { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 90, saran: "Objek dan lokasi konsisten." },
-        { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 80, saran: "Regresi linier sederhana sesuai dengan satu variabel bebas di judul." },
+    {
+      hariLalu: 2,
+      judul: [
+        {
+          judul: "Pengaruh Promosi Media Sosial terhadap Minat Beli Konsumen pada Toko Kue Manis Sari Padang",
+          file: "08-latar-belakang-revisi.pdf",
+          cakupan: "LATAR_BELAKANG",
+          skorTotal: 84,
+          rekomendasi: "DITERIMA",
+          latarBelakang: LB_NADIA_REVISI,
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 85, saran: "Latar belakang sudah fokus pada promosi media sosial dan minat beli." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 90, saran: "Objek dan lokasi konsisten." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 80, saran: "Regresi linier sederhana sesuai dengan satu variabel bebas di judul." },
+          ],
+        },
+        {
+          judul: "Pengaruh Konten Video TikTok terhadap Minat Beli Konsumen pada Toko Kue Manis Sari Padang",
+          file: "08-latar-belakang-revisi.pdf",
+          cakupan: "LATAR_BELAKANG",
+          skorTotal: 68,
+          rekomendasi: "TIDAK_SINKRON",
+          latarBelakang: LB_NADIA_REVISI,
+          skorKriteria: [
+            { kode: "JUDUL_LATAR_BELAKANG", nama: "Judul – latar belakang", bobot: 20, skor: 62, saran: "Latar belakang membahas media sosial secara umum, belum khusus konten video TikTok." },
+            { kode: "OBJEK_LOKASI", nama: "Objek & lokasi penelitian", bobot: 10, skor: 90, saran: "Objek dan lokasi konsisten." },
+            { kode: "KESESUAIAN_METODE", nama: "Kesesuaian metode", bobot: 15, skor: 64, saran: "Jelaskan bagaimana konten video TikTok diukur sebagai variabel bebas." },
+          ],
+        },
       ],
     },
-  },
+  ],
 };
 
 // Sama dengan src/server/auth/password.ts (file itu memakai "server-only", jadi tidak bisa diimpor di sini).
@@ -103,11 +157,14 @@ async function main() {
       readFileSync("samples/bab1/manifest.json", "utf-8"),
     );
 
-    const terhapus = await prisma.pengajuan.deleteMany({
-      where: { modelVersi: PENANDA_SEED },
+    // Pengajuan contoh dikenali dari judulnya yang bertanda modelVersi "seed"; judulnya ikut terhapus (cascade).
+    const terhapus = await prisma.ajuan.deleteMany({
+      where: { judul: { some: { modelVersi: PENANDA_SEED } } },
     });
     console.log(`Menghapus ${terhapus.count} data contoh lama.`);
 
+    const pengaturanAktif = await prisma.pengaturanSyarat.findFirst({ where: { aktif: true }, select: { id: true } });
+    const kaprodi = await prisma.pengguna.findFirst({ where: { peran: "KAPRODI" }, select: { id: true } });
     let jumlahDibuat = 0;
 
     for (const item of manifest) {
@@ -116,68 +173,74 @@ async function main() {
         console.warn(`Dilewati: ${item.file} (hasil contoh untuk NIM ${item.nim} tidak ada).`);
         continue;
       }
-
-      const revisi = REVISI_CONTOH[item.nim];
-      const dibuat = await prisma.pengajuan.create({
-        data: {
-          namaMahasiswa: item.namaMahasiswa,
-          nim: item.nim,
-          judul: item.judul,
-          namaFile: item.file,
-          pathFile: `samples/bab1/${item.file}`,
-          cakupan: item.expectedCakupan,
-          statusAnalisis: "SELESAI",
-          skorTotal: hasil.skorTotal,
-          rekomendasi: item.expectedRekomendasi,
-          modelVersi: PENANDA_SEED,
-          promptVersi: PENANDA_SEED,
-          keputusan: hasil.keputusan ? { create: { keputusan: hasil.keputusan } } : undefined,
-          ...(revisi && { dibuatPada: new Date(Date.now() - revisi.versi1.diajukanHariLalu * HARI) }),
+      const identitas = { namaMahasiswa: item.namaMahasiswa, nim: item.nim };
+      const putaran = PUTARAN_CONTOH[item.nim] ?? [
+        {
+          hariLalu: 0,
+          judul: [
+            {
+              judul: item.judul,
+              file: item.file,
+              cakupan: item.expectedCakupan,
+              skorTotal: hasil.skorTotal,
+              rekomendasi: item.expectedRekomendasi,
+              skorKriteria: [],
+              keputusan: hasil.keputusan && { jenis: hasil.keputusan, catatan: "", hariLalu: 0 },
+            } satisfies JudulContoh,
+          ],
         },
-      });
+      ];
+      const terakhir = putaran.length;
+      const waktu = (hariLalu: number) => new Date(Date.now() - hariLalu * HARI);
 
-      if (revisi) {
-        const { versi1, versi2 } = revisi;
-        const kaprodi = await prisma.pengguna.findFirst({ where: { peran: "KAPRODI" }, select: { nama: true } });
-        await prisma.versiPengajuan.create({
-          data: {
-            pengajuanId: dibuat.id,
-            versiKe: 1,
-            judul: item.judul,
-            namaFile: item.file,
-            pathFile: `samples/bab1/${item.file}`,
-            cakupan: item.expectedCakupan,
-            skorTotal: hasil.skorTotal,
-            rekomendasi: item.expectedRekomendasi,
-            skorKriteria: versi1.skorKriteria.map((k) => ({ ...k, dinilai: true })),
-            modelVersi: PENANDA_SEED,
-            keputusan: "REVISI",
-            catatan: versi1.catatan,
-            diputuskanPada: new Date(Date.now() - versi1.diputuskanHariLalu * HARI),
-            diputuskanOlehNama: kaprodi?.nama ?? "Kaprodi Informatika",
-            diajukanPada: dibuat.dibuatPada,
-          },
-        });
-        await prisma.pengajuan.update({
-          where: { id: dibuat.id },
-          data: {
-            versiKe: 2,
-            versiDiajukanPada: new Date(Date.now() - versi2.diajukanHariLalu * HARI),
-            judul: versi2.judul,
-            namaFile: versi2.file,
-            pathFile: `samples/bab1/${versi2.file}`,
-            skorTotal: versi2.skorTotal,
-            rekomendasi: versi2.rekomendasi,
-            skorKriteria: { create: versi2.skorKriteria.map((k) => ({ ...k, kutipan: [] })) },
-            teksDokumen: versi2.latarBelakang,
-            bagianDokumen: { create: [{ kode: "LATAR_BELAKANG", isi: versi2.latarBelakang }] },
-          },
-        });
-        console.log(`  ↳ ${item.namaMahasiswa}: pengajuan ke-2 (revisi) ditambahkan, ke-1 masuk riwayat.`);
+      const ajuan = await prisma.ajuan.create({
+        data: { ...identitas, putaranKe: terakhir, putaranDiajukanPada: waktu(putaran[terakhir - 1].hariLalu), dibuatPada: waktu(putaran[0].hariLalu) },
+      });
+      for (const [i, p] of putaran.entries()) {
+        for (const [u, j] of p.judul.entries()) {
+          await prisma.pengajuan.create({
+            data: {
+              ...identitas,
+              ajuanId: ajuan.id,
+              putaran: i + 1,
+              urutan: u + 1,
+              arsip: i + 1 < terakhir,
+              judul: j.judul,
+              namaFile: j.file,
+              pathFile: `samples/bab1/${j.file}`,
+              cakupan: j.cakupan,
+              statusAnalisis: "SELESAI",
+              skorTotal: j.skorTotal,
+              rekomendasi: j.rekomendasi,
+              modelVersi: PENANDA_SEED,
+              promptVersi: PENANDA_SEED,
+              pengaturanId: pengaturanAktif?.id ?? null,
+              dibuatPada: waktu(p.hariLalu),
+              ...(j.latarBelakang && {
+                teksDokumen: j.latarBelakang,
+                bagianDokumen: { create: [{ kode: "LATAR_BELAKANG", isi: j.latarBelakang }] },
+              }),
+              skorKriteria: { create: j.skorKriteria.map((k) => ({ ...k, kutipan: [] })) },
+              keputusan: j.keputusan && {
+                create: {
+                  keputusan: j.keputusan.jenis,
+                  catatan: j.keputusan.catatan || null,
+                  diputuskanPada: waktu(j.keputusan.hariLalu),
+                  diputuskanOlehId: kaprodi?.id ?? null,
+                },
+              },
+            },
+          });
+        }
       }
+      // Status gabungan putaran terakhir (sama dengan hitungStatusAjuan di src/lib/aturan-pengajuan.ts).
+      const kep = putaran[terakhir - 1].judul.map((j) => j.keputusan?.jenis ?? null);
+      const status = kep.includes("DISETUJUI") ? "DISETUJUI" : kep.includes("REVISI") ? "REVISI" : kep.length && kep.every((k) => k === "DITOLAK") ? "DITOLAK" : null;
+      await prisma.ajuan.update({ where: { id: ajuan.id }, data: { status } });
 
       jumlahDibuat += 1;
-      console.log(`✓ ${item.namaMahasiswa} (${item.expectedRekomendasi})`);
+      const ringkas = putaran.map((p, i) => `ke-${i + 1}: ${p.judul.length} judul`).join(", ");
+      console.log(`✓ ${item.namaMahasiswa} (${ringkas})`);
     }
 
     console.log(`Selesai: ${jumlahDibuat} pengajuan contoh dibuat.`);
