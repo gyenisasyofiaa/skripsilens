@@ -30,7 +30,14 @@ Isi kunci API untuk penilaian sungguhan dengan Claude.
    - Peminatan: dari kata kunci yang diatur di Pengaturan (judul bobot 3, Latar Belakang bobot 1).
    - Duplikasi: dibandingkan dengan judul terdahulu (impor CSV) dan pengajuan lain. Metode & objek
      identik, atau kemiripan kata ≥ 80%, ditandai identik.
-   - Jika formula belum lengkap atau judul identik, rekomendasi DITERIMA diturunkan menjadi TIDAK_SINKRON.
+   - Rekomendasi dipisah menjadi tiga penilaian yang masing-masing punya alasan sendiri
+     (`src/lib/rekomendasi-akhir.ts`):
+     - **Sinkron judul–isi** (skor Bab 1, kolom `rekomendasi`): Sinkron / Kurang sinkron / Tidak sinkron.
+     - **Formula judul** belum lengkap → alasan "Formula judul belum lengkap".
+     - **Duplikasi** identik → alasan "Judul sudah pernah diteliti".
+   - **Rekomendasi akhir**: DITOLAK jika duplikat, isi tidak sinkron (< 50), atau Latar Belakang tidak ada;
+     PERLU REVISI jika isi kurang sinkron atau formula belum lengkap; selain itu DITERIMA. Judul duplikat
+     dengan isi sinkron tampil "Sinkron (99/100)" + DITOLAK karena duplikasi, bukan "tidak sinkron".
 5. **Sinkron judul–isi per subbab** mengikuti susunan Bab 1 resmi: 1.1 Latar Belakang Masalah,
    1.2 Perumusan Masalah, 1.3 Hipotesis, 1.4 Batasan Masalah, 1.5 Tujuan, 1.6 Manfaat. Kriteria baru:
    Judul–hipotesis, Judul–batasan, Tujuan–manfaat. Subbab yang tidak ada bobotnya dibagi ke kriteria lain.

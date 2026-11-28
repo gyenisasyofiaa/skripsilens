@@ -20,6 +20,11 @@ import {
   type PeminatanAcuan,
 } from "@/lib/rubrik-prodi";
 import { prisma } from "@/server/db/client";
+import {
+  LABEL_JENIS_ALASAN,
+  LABEL_SINKRON,
+  tentukanRekomendasiAkhir,
+} from "@/lib/rekomendasi-akhir";
 import { ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
 import { ambilJudulPembanding } from "@/server/syarat/judul";
 import type { StatusKeputusan } from "@/types/analisis";
@@ -170,28 +175,72 @@ function InfoPengajuan({ p }: { p: Pengajuan }) {
   );
 }
 
-function HasilRingkas({ p }: { p: Pengajuan }) {
+function HasilRingkas({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan: PeminatanAcuan[]; duplikasi: HasilDuplikasi[] }) {
   const keputusan = KEPUTUSAN[p.keputusan?.keputusan ?? "MENUNGGU"];
+  const formula = cekFormulaJudul(p.judul, peminatan);
+  const adaLatarBelakang = p.bagianDokumen.some((b) => b.kode === "LATAR_BELAKANG");
+  const akhir =
+    p.rekomendasi !== null
+      ? tentukanRekomendasiAkhir({ sinkron: p.rekomendasi, adaLatarBelakang, formula, duplikasi })
+      : null;
+  const identik = duplikasi.some((d) => d.identik);
+  const sangatMirip = duplikasi.some((d) => d.tingkat === "SANGAT_MIRIP");
 
   return (
     <Kartu judul="Hasil analisis">
-      {p.skorTotal !== null && p.rekomendasi !== null ? (
+      {p.skorTotal !== null && p.rekomendasi !== null && akhir ? (
         <div className="flex flex-col gap-4">
           <div className="flex items-end justify-between gap-3">
-            <p className="text-4xl font-bold text-neutral-900">
-              {p.skorTotal}
-              <span className="text-base font-normal text-neutral-600">/100</span>
-            </p>
-            <StatusBadge status={p.rekomendasi} />
-          </div>
-          {p.rekomendasi === "TIDAK_SINKRON" &&
-            p.skorTotal >= 75 &&
-            p.skorKriteria.every((k) => !k.dinilai || k.skor === null || k.skor >= 50) && (
-              <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
-                Skor isi sudah tinggi, tetapi rekomendasi diturunkan karena formula judul belum lengkap atau judul
-                identik dengan judul terdahulu. Lihat kartu Rubrik prodi.
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-neutral-600">Skor sinkron judul–isi</span>
+              <p className="text-4xl font-bold text-neutral-900">
+                {p.skorTotal}
+                <span className="text-base font-normal text-neutral-600">/100</span>
               </p>
-            )}
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <span className="text-xs text-neutral-600">Rekomendasi akhir</span>
+              <StatusBadge status={akhir.status} />
+            </div>
+          </div>
+          <dl className="flex flex-col gap-1.5 border-t border-neutral-100 pt-3 text-[13px]">
+            <div className="flex justify-between gap-3">
+              <dt className="text-neutral-600">Sinkron judul–isi</dt>
+              <dd className={`font-semibold ${adaLatarBelakang ? LABEL_SINKRON[p.rekomendasi].className : "text-red-800"}`}>
+                {adaLatarBelakang ? `${LABEL_SINKRON[p.rekomendasi].label} (${p.skorTotal}/100)` : "Tidak dinilai"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-neutral-600">Formula judul</dt>
+              <dd className={`font-semibold ${formula.lengkap ? "text-green-800" : "text-amber-800"}`}>
+                {formula.komponen.filter((k) => k.ada).length}/4 komponen
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-neutral-600">Duplikasi</dt>
+              <dd className={`font-semibold ${identik ? "text-red-800" : sangatMirip ? "text-amber-800" : "text-green-800"}`}>
+                {identik ? "Sudah pernah diteliti" : sangatMirip ? "Ada yang sangat mirip" : "Judul baru"}
+              </dd>
+            </div>
+          </dl>
+          {akhir.alasan.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-neutral-700">Alasan rekomendasi</span>
+              <ul className="flex flex-col gap-1.5">
+                {akhir.alasan.map((a) => (
+                  <li
+                    key={a.jenis}
+                    className={`rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                      a.berat === "DITOLAK" ? "bg-red-50 text-red-900" : "bg-amber-50 text-amber-900"
+                    }`}
+                  >
+                    <span className="font-semibold">{LABEL_JENIS_ALASAN[a.jenis]}: </span>
+                    {a.teks}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="flex flex-col gap-1 border-t border-neutral-100 pt-3">
             <span className="text-xs text-neutral-600">Keputusan Kaprodi</span>
             <span className={`text-sm ${keputusan.className}`}>{keputusan.label}</span>
@@ -516,7 +565,7 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
           <SkorKriteria p={p} />
         </div>
         <div className="flex flex-col gap-6">
-          <HasilRingkas p={p} />
+          <HasilRingkas p={p} peminatan={peminatan} duplikasi={duplikasi} />
           <KartuSyarat id={id} checklist={checklist} />
           <KartuKeputusan id={id} p={p} syaratLengkap={checklist.lengkap} />
           <CakupanDanBagian p={p} />

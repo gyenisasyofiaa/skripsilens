@@ -13,7 +13,7 @@ export function ringkasDuplikasi(daftar: HasilDuplikasi[]) {
       kelas: "border-red-300 bg-red-50 text-red-900",
       judul: "Judul ini sudah pernah diteliti mahasiswa sebelumnya",
       pengaruh:
-        "Metode dan objeknya sama dengan judul terdahulu. Rekomendasi tidak bisa DITERIMA; minta mahasiswa mengganti objek, metode, atau sumber data.",
+        "Metode dan objeknya sama dengan judul terdahulu, sehingga rekomendasi akhir DITOLAK dengan alasan duplikasi. Nilai sinkron judul–isi tetap dihitung terpisah; minta mahasiswa mengganti objek, metode, atau sumber data.",
     };
   }
   if (daftar.some((d) => d.tingkat === "SANGAT_MIRIP")) {
@@ -21,7 +21,7 @@ export function ringkasDuplikasi(daftar: HasilDuplikasi[]) {
       kelas: "border-amber-300 bg-amber-50 text-amber-900",
       judul: "Ada judul terdahulu yang sangat mirip",
       pengaruh:
-        "Skor tidak diturunkan otomatis, tetapi Kaprodi perlu memastikan kebaruannya (objek, data, atau metode yang berbeda).",
+        "Belum dianggap duplikat dan tidak mengubah rekomendasi, tetapi Kaprodi perlu memastikan kebaruannya (objek, data, atau metode yang berbeda).",
     };
   }
   if (daftar.length > 0) {

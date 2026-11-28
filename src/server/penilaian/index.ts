@@ -2,9 +2,6 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { KRITERIA, LABEL_BAGIAN } from "@/lib/kriteria";
 import { prisma } from "@/server/db/client";
-import { cekDuplikasi, cekFormulaJudul } from "@/lib/rubrik-prodi";
-import { ambilPeminatanAktif } from "@/server/syarat";
-import { ambilJudulPembanding } from "@/server/syarat/judul";
 import { PenilaianGagalError, nilaiDenganClaude } from "./claude";
 import { nilaiDemo } from "./demo";
 import { hitungHasil } from "./hitung";
@@ -74,19 +71,10 @@ export async function jalankanPenilaian(pengajuanId: string) {
         };
       }),
     );
-    const { kriteria, skorTotal } = hasil;
-
-    // Rubrik prodi: judul yang formulanya belum lengkap atau identik dengan judul
-    // terdahulu tidak direkomendasikan DITERIMA, sesinkron apa pun isinya.
-    const peminatan = await ambilPeminatanAktif();
-    const formula = cekFormulaJudul(pengajuan.judul, peminatan);
-    const duplikat = cekDuplikasi(
-      pengajuan.judul,
-      await ambilJudulPembanding(pengajuanId),
-      peminatan,
-    ).some((d) => d.identik);
-    const rekomendasi =
-      hasil.rekomendasi === "DITERIMA" && (!formula.lengkap || duplikat) ? "TIDAK_SINKRON" : hasil.rekomendasi;
+    // Kolom `rekomendasi` hanya menyimpan hasil sinkron judul–isi. Formula judul dan
+    // duplikasi dinilai terpisah saat ditampilkan (lihat src/lib/rekomendasi-akhir.ts),
+    // supaya judul duplikat tidak terbaca sebagai "tidak sinkron".
+    const { kriteria, skorTotal, rekomendasi } = hasil;
 
     await prisma.$transaction([
       prisma.skorKriteria.deleteMany({ where: { pengajuanId } }),

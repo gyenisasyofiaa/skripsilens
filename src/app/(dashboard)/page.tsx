@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import { prisma } from "@/server/db/client";
+import { LABEL_SINKRON } from "@/lib/rekomendasi-akhir";
+import { hitungRekomendasiAkhir } from "@/server/penilaian/rekomendasi";
 import type { RingkasanPengajuan, StatusKeputusan } from "@/types/analisis";
 
 export const metadata: Metadata = {
@@ -33,27 +35,48 @@ const LANGKAH_PANDUAN = [
   },
 ];
 
-const KOLOM_TABEL = ["Mahasiswa", "Judul", "Skor", "Rekomendasi", "Keputusan"];
+const KOLOM_TABEL = ["Mahasiswa", "Judul", "Sinkron judul–isi", "Rekomendasi akhir", "Keputusan"];
+
+function TandaDuplikat() {
+  return (
+    <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
+      Sudah pernah diteliti
+    </span>
+  );
+}
 
 async function KartuRingkasan() {
   await connection();
 
-  const [total, menunggu, diterima, tidakDiterima] = await Promise.all([
+  const [total, menunggu, selesai] = await Promise.all([
     prisma.pengajuan.count(),
     prisma.pengajuan.count({
       where: { statusAnalisis: "SELESAI", keputusan: { is: null } },
     }),
-    prisma.pengajuan.count({ where: { rekomendasi: "DITERIMA" } }),
-    prisma.pengajuan.count({
-      where: { rekomendasi: { in: ["TIDAK_SINKRON", "DITOLAK"] } },
+    prisma.pengajuan.findMany({
+      where: { statusAnalisis: "SELESAI", rekomendasi: { not: null } },
+      select: { id: true, judul: true, rekomendasi: true },
     }),
   ]);
+
+  const akhir = [
+    ...(
+      await hitungRekomendasiAkhir(
+        selesai.flatMap((p) => (p.rekomendasi ? [{ ...p, rekomendasi: p.rekomendasi }] : [])),
+      )
+    ).values(),
+  ];
+  const jumlah = (status: string) => akhir.filter((a) => a.status === status).length;
 
   const ringkasan = [
     { label: "Total pengajuan", nilai: total, className: "text-neutral-900" },
     { label: "Menunggu keputusan", nilai: menunggu, className: "text-neutral-900" },
-    { label: "Rekomendasi diterima", nilai: diterima, className: "text-green-800" },
-    { label: "Tidak sinkron / ditolak", nilai: tidakDiterima, className: "text-amber-800" },
+    { label: "Rekomendasi diterima", nilai: jumlah("DITERIMA"), className: "text-green-800" },
+    {
+      label: "Perlu revisi / ditolak",
+      nilai: `${jumlah("PERLU_REVISI")} / ${jumlah("DITOLAK")}`,
+      className: "text-amber-800",
+    },
   ];
 
   return (
@@ -99,6 +122,10 @@ async function DaftarTerbaru() {
     },
   });
 
+  const akhir = await hitungRekomendasiAkhir(
+    terbaru.flatMap((p) => (p.rekomendasi ? [{ id: p.id, judul: p.judul, rekomendasi: p.rekomendasi }] : [])),
+  );
+
   const daftar: RingkasanPengajuan[] = terbaru.flatMap((p) =>
     p.skorTotal !== null && p.rekomendasi !== null
       ? [
@@ -109,6 +136,8 @@ async function DaftarTerbaru() {
             judul: p.judul,
             skorTotal: p.skorTotal,
             rekomendasi: p.rekomendasi,
+            rekomendasiAkhir: akhir.get(p.id)?.status ?? "DITOLAK",
+            duplikat: akhir.get(p.id)?.alasan.some((a) => a.jenis === "DUPLIKAT") ?? false,
             keputusan: p.keputusan?.keputusan ?? "MENUNGGU",
           },
         ]
@@ -134,14 +163,20 @@ async function DaftarTerbaru() {
                 <p className="text-sm font-semibold text-neutral-900">{p.namaMahasiswa}</p>
                 <p className="text-xs text-neutral-600">{p.nim}</p>
               </div>
-              <span className="text-sm font-bold text-neutral-900">
+              <span className="text-right text-sm font-bold text-neutral-900">
                 {p.skorTotal}
                 <span className="font-normal text-neutral-600">/100</span>
+                <span className={`block text-xs font-medium ${LABEL_SINKRON[p.rekomendasi].className}`}>
+                  {LABEL_SINKRON[p.rekomendasi].label}
+                </span>
               </span>
             </div>
             <p className="text-[13px] leading-relaxed text-neutral-700">{p.judul}</p>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <StatusBadge status={p.rekomendasi} />
+              <span className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={p.rekomendasiAkhir} />
+                {p.duplikat && <TandaDuplikat />}
+              </span>
               <span className={`text-xs ${KEPUTUSAN_STYLE[p.keputusan].className}`}>
                 Keputusan: {KEPUTUSAN_STYLE[p.keputusan].label}
               </span>
@@ -173,9 +208,17 @@ async function DaftarTerbaru() {
                   <p className="text-xs text-neutral-600">{p.nim}</p>
                 </td>
                 <td className="max-w-sm px-4 py-3.5 align-top text-neutral-700">{p.judul}</td>
-                <td className="px-4 py-3.5 align-top font-semibold text-neutral-900">{p.skorTotal}</td>
                 <td className="px-4 py-3.5 align-top">
-                  <StatusBadge status={p.rekomendasi} />
+                  <p className="font-semibold text-neutral-900">{p.skorTotal}</p>
+                  <p className={`text-xs ${LABEL_SINKRON[p.rekomendasi].className}`}>
+                    {LABEL_SINKRON[p.rekomendasi].label}
+                  </p>
+                </td>
+                <td className="px-4 py-3.5 align-top">
+                  <div className="flex flex-col items-start gap-1.5">
+                    <StatusBadge status={p.rekomendasiAkhir} />
+                    {p.duplikat && <TandaDuplikat />}
+                  </div>
                 </td>
                 <td className={`px-4 py-3.5 align-top ${KEPUTUSAN_STYLE[p.keputusan].className}`}>
                   {KEPUTUSAN_STYLE[p.keputusan].label}

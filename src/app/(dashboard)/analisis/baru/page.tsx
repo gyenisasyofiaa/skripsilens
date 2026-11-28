@@ -4,16 +4,16 @@ import { ChevronLeft } from "lucide-react";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import UploadForm from "@/components/analisis/UploadForm";
 import { KRITERIA, labelKebutuhan } from "@/lib/kriteria";
-import type { StatusRekomendasi } from "@/types/analisis";
+import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 
 export const metadata: Metadata = {
   title: "Analisis Baru",
 };
 
-const ATURAN: { status: StatusRekomendasi; syarat: string }[] = [
-  { status: "DITERIMA", syarat: "Skor total minimal 75 dan tidak ada kriteria di bawah 50, formula judul lengkap, dan tidak identik dengan judul terdahulu." },
-  { status: "TIDAK_SINKRON", syarat: "Skor total 50–74, atau ada kriteria di bawah 50, atau formula judul belum lengkap / judul duplikat." },
-  { status: "DITOLAK", syarat: "Skor total di bawah 50, atau bagian Latar Belakang tidak ditemukan." },
+const ATURAN: { status: StatusRekomendasiAkhir; syarat: string }[] = [
+  { status: "DITERIMA", syarat: "Isi Bab 1 sinkron dengan judul (skor minimal 75, tidak ada kriteria di bawah 50), formula judul lengkap, dan judul belum pernah diteliti." },
+  { status: "PERLU_REVISI", syarat: "Isi kurang sinkron (skor 50–74 atau ada kriteria di bawah 50), atau formula judul belum lengkap. Alasannya ditampilkan satu per satu." },
+  { status: "DITOLAK", syarat: "Judul sudah pernah diteliti (duplikat), isi tidak sinkron (skor di bawah 50), atau bagian Latar Belakang tidak ditemukan." },
 ];
 
 export default function AnalisisBaruPage() {
