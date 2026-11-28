@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ChangeEvent, DragEvent, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, LoaderCircle, Sparkles, Upload, X } from "lucide-react";
+import RiwayatSerupa from "@/components/analisis/RiwayatSerupa";
+import type { HasilDuplikasi } from "@/lib/rubrik-prodi";
 
 const MAKS_UKURAN = 10 * 1024 * 1024;
 const EKSTENSI_DIIZINKAN = ".pdf";
@@ -40,6 +42,25 @@ export default function UploadForm() {
   const [sedangDiseret, setSedangDiseret] = useState(false);
   const [mengirim, setMengirim] = useState(false);
   const [pesanGagal, setPesanGagal] = useState<string | null>(null);
+  const [judulKetik, setJudulKetik] = useState("");
+  const [cekJudul, setCekJudul] = useState<{ judul: string; hasil: HasilDuplikasi[]; jumlahRepository: number } | null>(null);
+
+  // Cek judul terdahulu sambil mengetik (jeda 500 ms), sebelum PDF diunggah.
+  useEffect(() => {
+    const judul = judulKetik.trim();
+    if (judul.length < 15) return;
+    const pengendali = new AbortController();
+    const jeda = setTimeout(() => {
+      fetch(`/api/cek-judul?judul=${encodeURIComponent(judul)}`, { signal: pengendali.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => data && setCekJudul({ judul, ...data }))
+        .catch(() => {});
+    }, 500);
+    return () => {
+      clearTimeout(jeda);
+      pengendali.abort();
+    };
+  }, [judulKetik]);
 
   function pilihBerkas(file: File | undefined) {
     if (!file) return;
@@ -159,6 +180,7 @@ export default function UploadForm() {
           placeholder="Tulis judul lengkap persis seperti yang diajukan mahasiswa"
           aria-invalid={Boolean(errors.judul)}
           aria-describedby={errors.judul ? "judul-error" : undefined}
+          onChange={(event) => setJudulKetik(event.target.value)}
           className={`resize-y py-2.5 leading-relaxed ${kelasInput(Boolean(errors.judul))}`}
         />
         {errors.judul && (
@@ -166,6 +188,13 @@ export default function UploadForm() {
             {errors.judul}
           </p>
         )}
+        <div aria-live="polite" className="flex flex-col gap-2">
+          {cekJudul && cekJudul.judul === judulKetik.trim() ? (
+            <RiwayatSerupa daftar={cekJudul.hasil} jumlahRepository={cekJudul.jumlahRepository} />
+          ) : (
+            <p className="text-xs text-neutral-600">Ketik judul untuk langsung mengecek apakah sudah pernah diteliti.</p>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col gap-1.5">

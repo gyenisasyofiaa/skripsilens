@@ -27,15 +27,27 @@ export type HasilPeminatan = {
   skor: { nama: string; cocok: string[] }[];
 };
 
-export type JudulPembanding = { id: string; judul: string; sumber: string };
-
-export type HasilDuplikasi = {
+export type JudulPembanding = {
+  id: string;
   judul: string;
-  sumber: string;
+  /** Asal judul, misal "Repository Skripsi IF UPI YPTK" atau "Pengajuan di SkripsiLens". */
+  asal: string;
+  peminatan: string | null;
+  status: string | null;
+};
+
+export type TingkatKemiripan = "IDENTIK" | "SANGAT_MIRIP" | "SERUPA";
+
+export type HasilDuplikasi = JudulPembanding & {
   kemiripan: number;
-  metodeSama: boolean;
+  metodeBersama: string[];
   objekSama: boolean;
+  /** Objek judul baru (ditampilkan saat objeknya sama). */
+  objek: string | null;
+  objekLain: string | null;
+  kataBersama: string[];
   identik: boolean;
+  tingkat: TingkatKemiripan;
 };
 
 const KATA_TUJUAN = [
@@ -176,36 +188,59 @@ function jaccard(a: string[], b: string[]) {
   return irisan / (sa.size + sb.size - irisan);
 }
 
-const AMBANG_MIRIP = 0.5;
 const AMBANG_IDENTIK = 0.8;
+const AMBANG_SANGAT_MIRIP = 0.5;
+const AMBANG_SANGAT_MIRIP_METODE_SAMA = 0.35;
+const AMBANG_SERUPA = 0.25;
 
+/**
+ * Membandingkan judul dengan judul terdahulu dan mengembalikan yang paling mirip.
+ * IDENTIK: metode dan objek sama, atau kemiripan kata ≥ 80% (judul dianggap sudah pernah diteliti).
+ * SANGAT_MIRIP: kemiripan ≥ 50%, atau ≥ 35% dengan metode yang sama.
+ * SERUPA: kemiripan ≥ 25% (topik serupa, hanya informasi).
+ */
 export function cekDuplikasi(
   judul: string,
   pembanding: JudulPembanding[],
   peminatan: PeminatanAcuan[],
-  maks = 3,
+  maks = 5,
 ): HasilDuplikasi[] {
   const tokenJudul = token(judul);
   const metodeJudul = kataKunciMetode(judul, peminatan);
-  const objekJudul = token(judul.match(POLA_OBJEK)?.[1] ?? "");
+  const kataMetode = new Set(metodeJudul.flatMap((m) => m.split(/[\s-]+/)));
+  const objek = judul.match(POLA_OBJEK)?.[1]?.trim() ?? null;
+  const objekJudul = token(objek ?? "");
 
-  return pembanding
-    .map((p) => {
-      const kemiripan = jaccard(tokenJudul, token(p.judul));
-      const metodeLain = kataKunciMetode(p.judul, peminatan);
-      const metodeSama = metodeJudul.length > 0 && metodeJudul.some((m) => metodeLain.includes(m));
-      const objekLain = token(p.judul.match(POLA_OBJEK)?.[1] ?? "");
-      const objekSama = objekJudul.length > 0 && jaccard(objekJudul, objekLain) >= 0.6;
-      return {
-        judul: p.judul,
-        sumber: p.sumber,
-        kemiripan: Math.round(kemiripan * 100),
-        metodeSama,
-        objekSama,
-        identik: (metodeSama && objekSama) || kemiripan >= AMBANG_IDENTIK,
-      };
-    })
-    .filter((h) => h.identik || h.kemiripan >= AMBANG_MIRIP * 100)
+  const hasil: HasilDuplikasi[] = [];
+  for (const p of pembanding) {
+    const tokenLain = token(p.judul);
+    const kemiripan = jaccard(tokenJudul, tokenLain);
+    const metodeLain = kataKunciMetode(p.judul, peminatan);
+    const metodeBersama = metodeJudul.filter((m) => metodeLain.includes(m));
+    const objekLain = p.judul.match(POLA_OBJEK)?.[1]?.trim() ?? null;
+    // Objek sama jika frasanya mirip, atau hampir semua kata objek judul baru ada di judul lama.
+    const objekSama =
+      objekJudul.length > 0 &&
+      (jaccard(objekJudul, token(objekLain ?? "")) >= 0.6 ||
+        objekJudul.filter((t) => tokenLain.includes(t)).length / objekJudul.length >= 0.8);
+    const kataBersama = [
+      ...new Set(
+        tokenJudul.filter((t) => tokenLain.includes(t) && !kataMetode.has(t) && !metodeJudul.some((m) => m.includes(t))),
+      ),
+    ];
+    const identik = (metodeBersama.length > 0 && objekSama) || kemiripan >= AMBANG_IDENTIK;
+    const tingkat: TingkatKemiripan | null = identik
+      ? "IDENTIK"
+      : kemiripan >= AMBANG_SANGAT_MIRIP || (metodeBersama.length > 0 && kemiripan >= AMBANG_SANGAT_MIRIP_METODE_SAMA)
+        ? "SANGAT_MIRIP"
+        : kemiripan >= AMBANG_SERUPA
+          ? "SERUPA"
+          : null;
+    if (!tingkat) continue;
+    hasil.push({ ...p, kemiripan: Math.round(kemiripan * 100), metodeBersama, objekSama, objek, objekLain, kataBersama, identik, tingkat });
+  }
+
+  return hasil
     .sort((a, b) => Number(b.identik) - Number(a.identik) || b.kemiripan - a.kemiripan)
     .slice(0, maks);
 }

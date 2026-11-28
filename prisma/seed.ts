@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import type { StatusRekomendasi } from "../src/types/analisis";
+import { csvKeObjek } from "../src/lib/csv";
 import { PEMINATAN_DEFAULT, SYARAT_CONTOH } from "../src/lib/peminatan-default";
 
 process.loadEnvFile(".env.local");
@@ -81,6 +82,14 @@ async function main() {
     }
 
     console.log(`Selesai: ${jumlahDibuat} pengajuan contoh dibuat.`);
+
+    // Judul terdahulu dari templat (judul & peminatan dari Repository Skripsi IF UPI YPTK) jika tabel masih kosong.
+    if ((await prisma.judulTerdahulu.count()) === 0) {
+      const { baris } = csvKeObjek(readFileSync("public/templat/judul-terdahulu.csv", "utf-8"));
+      const data = baris.map((b) => ({ judul: b.judul, peminatan: b.peminatan || null, status: b.status || null }));
+      await prisma.judulTerdahulu.createMany({ data });
+      console.log(`${data.length} judul terdahulu dimuat dari templat.`);
+    }
 
     // Periode contoh hanya dibuat jika belum ada periode sama sekali, agar pengaturan Kaprodi tidak tertimpa.
     if ((await prisma.pengaturanSyarat.count()) === 0) {

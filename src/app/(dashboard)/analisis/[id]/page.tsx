@@ -10,7 +10,15 @@ import MuatUlangOtomatis from "@/components/analisis/MuatUlangOtomatis";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import type { CakupanDokumen, StatusAnalisis } from "@/generated/prisma/enums";
 import { LABEL_BAGIAN, URUTAN_BAGIAN } from "@/lib/kriteria";
-import { LABEL_KOMPONEN, cekDuplikasi, cekFormulaJudul, tentukanPeminatan } from "@/lib/rubrik-prodi";
+import RiwayatSerupa from "@/components/analisis/RiwayatSerupa";
+import {
+  LABEL_KOMPONEN,
+  cekDuplikasi,
+  cekFormulaJudul,
+  tentukanPeminatan,
+  type HasilDuplikasi,
+  type PeminatanAcuan,
+} from "@/lib/rubrik-prodi";
 import { prisma } from "@/server/db/client";
 import { ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
 import { ambilJudulPembanding } from "@/server/syarat/judul";
@@ -371,12 +379,27 @@ function KartuSyarat({ id, checklist }: { id: string; checklist: DataChecklist }
   );
 }
 
-async function KartuRubrikProdi({ id, p }: { id: string; p: Pengajuan }) {
-  const peminatan = await ambilPeminatanAktif();
+function KartuRiwayat({ duplikasi, jumlahRepository, jumlahPengajuanLain }: { duplikasi: HasilDuplikasi[]; jumlahRepository: number; jumlahPengajuanLain: number }) {
+  return (
+    <section
+      className={`flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6 ${
+        duplikasi.some((d) => d.identik) ? "ring-2 ring-red-200" : ""
+      }`}
+    >
+      <h2 className="text-[15px] font-semibold text-neutral-900">Riwayat penelitian serupa</h2>
+      <p className="text-[13px] leading-relaxed text-neutral-600">
+        Judul dibandingkan dengan {jumlahRepository} judul di repository prodi dan {jumlahPengajuanLain} pengajuan lain,
+        diurutkan dari yang paling mirip.
+      </p>
+      <RiwayatSerupa daftar={duplikasi} jumlahRepository={jumlahRepository} />
+    </section>
+  );
+}
+
+function KartuRubrikProdi({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan: PeminatanAcuan[]; duplikasi: HasilDuplikasi[] }) {
   const latarBelakang = p.bagianDokumen.find((b) => b.kode === "LATAR_BELAKANG")?.isi ?? null;
   const formula = cekFormulaJudul(p.judul, peminatan);
   const hasilPeminatan = tentukanPeminatan(p.judul, latarBelakang, peminatan);
-  const duplikasi = cekDuplikasi(p.judul, await ambilJudulPembanding(id), peminatan);
 
   return (
     <Kartu judul="Rubrik prodi">
@@ -422,33 +445,17 @@ async function KartuRubrikProdi({ id, p }: { id: string; p: Pengajuan }) {
           ))}
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-neutral-100 pt-3">
+      <div className="flex flex-col gap-1 border-t border-neutral-100 pt-3">
         <h3 className="text-[13px] font-semibold text-neutral-900">Cek duplikasi</h3>
-        {duplikasi.length === 0 ? (
-          <p className="flex items-center gap-2 text-[13px] text-green-800">
-            <CircleCheck className="size-4" aria-hidden="true" />
-            Tidak ada judul terdahulu yang mirip.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {duplikasi.map((d) => (
-              <li
-                key={`${d.sumber}-${d.judul}`}
-                className={`rounded-lg px-3 py-2 text-[13px] ${d.identik ? "bg-red-50 text-red-900" : "bg-amber-50 text-amber-900"}`}
-              >
-                <span className="flex items-center gap-1.5 font-semibold">
-                  <TriangleAlert className="size-3.5" aria-hidden="true" />
-                  {d.identik ? "Metode & objek identik" : `Mirip ${d.kemiripan}%`}
-                </span>
-                <span className="block">{d.judul}</span>
-                <span className="block text-xs opacity-80">
-                  {d.sumber} · kemiripan kata {d.kemiripan}%{d.metodeSama ? " · metode sama" : ""}
-                  {d.objekSama ? " · objek sama" : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <p
+          className={`text-[13px] ${
+            duplikasi.some((d) => d.identik) ? "text-red-800" : duplikasi.length ? "text-amber-800" : "text-green-800"
+          }`}
+        >
+          {duplikasi.length
+            ? `${duplikasi.length} judul serupa ditemukan. Lihat kartu Riwayat penelitian serupa.`
+            : "Tidak ada judul terdahulu yang mirip."}
+        </p>
       </div>
     </Kartu>
   );
@@ -477,15 +484,35 @@ function KartuKeputusan({ id, p, syaratLengkap }: { id: string; p: Pengajuan; sy
 async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const p = await ambilPengajuan(id);
-  const checklist = await hitungChecklistSyarat(id);
+  const [checklist, peminatan, pembanding, jumlahRepository] = await Promise.all([
+    hitungChecklistSyarat(id),
+    ambilPeminatanAktif(),
+    ambilJudulPembanding(id),
+    prisma.judulTerdahulu.count(),
+  ]);
+  const duplikasi = cekDuplikasi(p.judul, pembanding, peminatan);
+  const identik = duplikasi.find((d) => d.identik);
 
   return (
     <div className="flex flex-col gap-7">
       <InfoPengajuan p={p} />
+      {identik && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Judul ini sudah pernah diteliti.</span> {identik.judul} ({identik.asal}).
+          </span>
+        </p>
+      )}
       {(p.statusAnalisis === "MENUNGGU" || p.statusAnalisis === "DIPROSES") && <MuatUlangOtomatis />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
-          <KartuRubrikProdi id={id} p={p} />
+          <KartuRiwayat
+            duplikasi={duplikasi}
+            jumlahRepository={jumlahRepository}
+            jumlahPengajuanLain={pembanding.length - jumlahRepository}
+          />
+          <KartuRubrikProdi p={p} peminatan={peminatan} duplikasi={duplikasi} />
           <SkorKriteria p={p} />
         </div>
         <div className="flex flex-col gap-6">

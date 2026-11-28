@@ -70,6 +70,8 @@ export async function imporJudulTerdahulu(_s: StateImpor, data: FormData): Promi
   const baru = baris
     .map((b) => ({
       judul: b.judul.replace(/\s+/g, " ").trim(),
+      peminatan: b.peminatan?.trim() || null,
+      status: b.status?.trim() || null,
       nama: b.nama?.trim() || null,
       nomorBp: b.nomor_bp?.trim() || null,
       tahun: Number.isInteger(Number(b.tahun)) && b.tahun ? Number(b.tahun) : null,

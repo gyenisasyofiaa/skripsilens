@@ -78,7 +78,7 @@ async function IsiDataAkademik() {
         <Kartu judul="Judul terdahulu (cek duplikasi)">
           <p className="text-[13px] leading-relaxed text-neutral-600">
             Daftar judul dari Repository Skripsi prodi. Judul pengajuan baru dibandingkan dengan daftar ini dan dengan
-            pengajuan lain di SkripsiLens. Kolom: <code>judul</code> (wajib), <code>nama, nomor_bp, tahun</code>.
+            pengajuan lain di SkripsiLens. Kolom: <code>judul</code> (wajib), <code>peminatan, status, tahun</code>. Nama dan Nomor BP tidak diperlukan.
           </p>
           <p className="text-sm font-semibold text-neutral-900">{judulTerdahulu} judul tersimpan</p>
           <TautanTemplat href="/templat/judul-terdahulu.csv" label="Unduh templat CSV" />

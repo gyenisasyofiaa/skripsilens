@@ -188,6 +188,9 @@ model KoreksiSyarat {
 model JudulTerdahulu {
   id         String   @id @default(uuid())
   judul      String
+  peminatan  String?
+  /// Status di repository prodi, misal "Dalam Proses" atau "Selesai".
+  status     String?
   nama       String?
   nomorBp    String?
   tahun      Int?
