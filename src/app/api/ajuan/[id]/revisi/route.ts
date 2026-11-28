@@ -4,6 +4,7 @@ import { periksaIzin } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
 import { ambilBatasPengajuan, bacaSlotJudul, dataJudulBaru, siapkanJudul } from "@/server/ajuan";
 import { jalankanPenilaian } from "@/server/penilaian";
+import { perbaruiInferensiNanti } from "@/server/pakar/jadwal";
 import { BerkasTidakValidError, hapusFile } from "@/server/storage";
 
 export const maxDuration = 300;
@@ -102,6 +103,8 @@ export async function POST(request: Request, { params }: RouteContext<"/api/ajua
     for (const j of idBaru) {
       if (j.statusAnalisis === "MENUNGGU") after(() => jalankanPenilaian(j.id));
     }
+    // Judul tanpa Latar Belakang langsung selesai (tanpa analisis), dan judul putaran lama baru saja diarsipkan, jadi tidak lagi menjadi pembanding duplikasi judul lain.
+    perbaruiInferensiNanti();
     return NextResponse.json({ id }, { status: 201 });
   } catch (error) {
     await Promise.all(tersimpan.map(hapusFile));

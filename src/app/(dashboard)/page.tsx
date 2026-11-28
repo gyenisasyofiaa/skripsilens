@@ -7,7 +7,7 @@ import KeadaanKosong from "@/components/ui/KeadaanKosong";
 import { wajibMasuk } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
 import { LABEL_SINKRON } from "@/lib/rekomendasi-akhir";
-import { hitungRekomendasiAkhir } from "@/server/penilaian/rekomendasi";
+import { hitungRekomendasiAkhir } from "@/server/pakar/rekomendasi";
 import type { RingkasanPengajuan, StatusKeputusan } from "@/types/analisis";
 
 export const metadata: Metadata = {
@@ -146,7 +146,7 @@ async function DaftarTerbaru() {
             skorTotal: p.skorTotal,
             rekomendasi: p.rekomendasi,
             rekomendasiAkhir: akhir.get(p.id)?.status ?? "DITOLAK",
-            duplikat: akhir.get(p.id)?.alasan.some((a) => a.jenis === "DUPLIKAT") ?? false,
+            duplikat: akhir.get(p.id)?.duplikat ?? false,
             keputusan: p.keputusan?.keputusan ?? "MENUNGGU",
           },
         ]

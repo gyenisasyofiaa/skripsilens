@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { KRITERIA, LABEL_BAGIAN } from "@/lib/kriteria";
 import { prisma } from "@/server/db/client";
+import { jalankanInferensiBanyak } from "@/server/pakar";
 import { PenilaianGagalError, nilaiDenganClaude } from "./claude";
 import { nilaiDemo } from "./demo";
 import { hitungHasil } from "./hitung";
@@ -71,9 +72,8 @@ export async function jalankanPenilaian(pengajuanId: string) {
         };
       }),
     );
-    // Kolom `rekomendasi` hanya menyimpan hasil sinkron judul–isi. Formula judul dan
-    // duplikasi dinilai terpisah saat ditampilkan (lihat src/lib/rekomendasi-akhir.ts),
-    // supaya judul duplikat tidak terbaca sebagai "tidak sinkron".
+    // Kolom `rekomendasi` hanya menyimpan hasil sinkron judul–isi (modul NLP). Rekomendasi
+    // akhir ditarik sistem pakar forward chaining setelah analisis selesai (src/server/pakar).
     const { kriteria, skorTotal, rekomendasi } = hasil;
 
     await prisma.$transaction([
@@ -100,5 +100,14 @@ export async function jalankanPenilaian(pengajuanId: string) {
         data: { statusAnalisis: "GAGAL", pesanGagal: pesanUntukPengguna(error) },
       })
       .catch((galat) => console.error("Gagal menyimpan status GAGAL:", galat));
+    return;
+  }
+
+  // Judul baru bisa mengubah fakta duplikasi judul lain, jadi semua judul aktif dihitung ulang.
+  // Galat inferensi tidak menggagalkan analisis; Kaprodi dapat menjalankan ulang dari halaman detail.
+  try {
+    await jalankanInferensiBanyak({ arsip: false });
+  } catch (error) {
+    console.error(`Inferensi setelah analisis ${pengajuanId} gagal:`, error);
   }
 }

@@ -12,10 +12,11 @@ export const metadata: Metadata = {
   title: "Pengajuan Baru",
 };
 
+// Ringkasan basis aturan bawaan sistem pakar (detail dan perubahannya di menu Basis Aturan).
 const ATURAN: { status: StatusRekomendasiAkhir; syarat: string }[] = [
-  { status: "DITERIMA", syarat: "Isi Bab 1 sinkron dengan judul (skor minimal 75, tidak ada kriteria di bawah 50), formula judul lengkap, dan judul belum pernah diteliti." },
-  { status: "PERLU_REVISI", syarat: "Isi kurang sinkron (skor 50–74 atau ada kriteria di bawah 50), atau formula judul belum lengkap. Alasannya ditampilkan satu per satu." },
-  { status: "DITOLAK", syarat: "Judul sudah pernah diteliti (duplikat), isi tidak sinkron (skor di bawah 50), atau bagian Latar Belakang tidak ditemukan." },
+  { status: "DITERIMA", syarat: "R17: judul orisinal, isi Bab 1 sinkron (skor tinggi), formula judul lengkap dan sesuai peminatan, serta syarat akademik terpenuhi." },
+  { status: "PERLU_REVISI", syarat: "R13–R16: judul sangat mirip dengan judul terdahulu, isi kurang sinkron, formula judul belum lengkap atau tidak sesuai peminatan, atau syarat akademik belum terpenuhi." },
+  { status: "DITOLAK", syarat: "R11–R12: judul identik dengan judul terdahulu, isi tidak sinkron (skor rendah), atau Latar Belakang tidak ditemukan." },
 ];
 
 async function FormPengajuan() {

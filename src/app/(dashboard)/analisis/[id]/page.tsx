@@ -22,11 +22,10 @@ import {
   type PeminatanAcuan,
 } from "@/lib/rubrik-prodi";
 import { prisma } from "@/server/db/client";
-import {
-  LABEL_JENIS_ALASAN,
-  LABEL_SINKRON,
-  tentukanRekomendasiAkhir,
-} from "@/lib/rekomendasi-akhir";
+import { LABEL_SINKRON } from "@/lib/rekomendasi-akhir";
+import { keAmbangDuplikasi } from "@/lib/pakar/fakta";
+import { ambilParameterAktif } from "@/server/pakar/fakta";
+import { ambilJejakInferensi, type JejakInferensi } from "@/server/pakar/rekomendasi";
 import { ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
 import { ambilJudulPembanding } from "@/server/syarat/judul";
 import type { StatusKeputusan } from "@/types/analisis";
@@ -211,14 +210,20 @@ function InfoPengajuan({ p }: { p: Pengajuan }) {
   );
 }
 
-function HasilRingkas({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan: PeminatanAcuan[]; duplikasi: HasilDuplikasi[] }) {
+function HasilRingkas({
+  p,
+  peminatan,
+  duplikasi,
+  akhir,
+}: {
+  p: Pengajuan;
+  peminatan: PeminatanAcuan[];
+  duplikasi: HasilDuplikasi[];
+  akhir: JejakInferensi | null;
+}) {
   const keputusan = KEPUTUSAN[p.keputusan?.keputusan ?? "MENUNGGU"];
   const formula = cekFormulaJudul(p.judul, peminatan);
-  const adaLatarBelakang = p.bagianDokumen.some((b) => b.kode === "LATAR_BELAKANG");
-  const akhir =
-    p.rekomendasi !== null
-      ? tentukanRekomendasiAkhir({ sinkron: p.rekomendasi, adaLatarBelakang, formula, duplikasi })
-      : null;
+  const adaLatarBelakang = p.cakupan !== null;
   const identik = duplikasi.some((d) => d.identik);
   const sangatMirip = duplikasi.some((d) => d.tingkat === "SANGAT_MIRIP");
 
@@ -235,8 +240,8 @@ function HasilRingkas({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan: Pe
               </p>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <span className="text-xs text-neutral-600">Rekomendasi akhir</span>
-              <StatusBadge status={akhir.status} />
+              <span className="text-xs text-neutral-600">Rekomendasi sistem pakar</span>
+              <StatusBadge status={akhir.kesimpulan} />
             </div>
           </div>
           <dl className="flex flex-col gap-1.5 border-t border-neutral-100 pt-3 text-[13px]">
@@ -261,17 +266,21 @@ function HasilRingkas({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan: Pe
           </dl>
           {akhir.alasan.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-neutral-700">Alasan rekomendasi</span>
+              <span className="text-xs font-semibold text-neutral-700">Alasan (aturan yang aktif)</span>
               <ul className="flex flex-col gap-1.5">
                 {akhir.alasan.map((a) => (
                   <li
-                    key={a.jenis}
+                    key={a.aturan}
                     className={`rounded-lg px-3 py-2 text-xs leading-relaxed ${
-                      a.berat === "DITOLAK" ? "bg-red-50 text-red-900" : "bg-amber-50 text-amber-900"
+                      a.hasil === "DITOLAK"
+                        ? "bg-red-50 text-red-900"
+                        : a.hasil === "PERLU_REVISI"
+                          ? "bg-amber-50 text-amber-900"
+                          : "bg-green-50 text-green-900"
                     }`}
                   >
-                    <span className="font-semibold">{LABEL_JENIS_ALASAN[a.jenis]}: </span>
-                    {a.teks}
+                    <span className="font-semibold">{a.aturan}: </span>
+                    {a.penjelasan}
                   </li>
                 ))}
               </ul>
@@ -603,7 +612,7 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
   // ID bukan UUID (misal URL diketik salah) langsung ke halaman 404, tanpa query ke database.
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const p = await ambilPengajuan(id);
-  const [checklist, peminatan, pembanding, jumlahRepository, disetujuiLain] = await Promise.all([
+  const [checklist, peminatan, pembanding, jumlahRepository, disetujuiLain, parameter, jejak] = await Promise.all([
     hitungChecklistSyarat(id),
     ambilPeminatanAktif(),
     // Judul lain dalam pengajuan yang sama (termasuk riwayatnya) tidak dianggap duplikat.
@@ -613,8 +622,10 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
       where: { ajuanId: p.ajuanId, arsip: false, id: { not: id }, keputusan: { is: { keputusan: "DISETUJUI" } } },
       select: { urutan: true },
     }),
+    ambilParameterAktif(),
+    ambilJejakInferensi(id),
   ]);
-  const duplikasi = cekDuplikasi(p.judul, pembanding, peminatan);
+  const duplikasi = cekDuplikasi(p.judul, pembanding, peminatan, 5, keAmbangDuplikasi(parameter));
   const identik = duplikasi.find((d) => d.identik);
   const alasanTidakBisaSetuju = disetujuiLain
     ? `Judul ${disetujuiLain.urutan} sudah disetujui (hanya satu judul per pengajuan).`
@@ -667,7 +678,7 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
           <SkorKriteria p={p} />
         </div>
         <div className="flex flex-col gap-6">
-          <HasilRingkas p={p} peminatan={peminatan} duplikasi={duplikasi} />
+          <HasilRingkas p={p} peminatan={peminatan} duplikasi={duplikasi} akhir={jejak} />
           <KartuSyarat id={id} checklist={checklist} bolehUbah={punyaIzin(pengguna.peran, "syarat:koreksi")} />
           <KartuKeputusan
             id={id}

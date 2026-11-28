@@ -1,8 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import { LABEL_HASIL, type HasilPakar, type JenisFakta, type ParameterFakta } from "@/lib/pakar/bawaan";
+import type { HasilPakar, JenisFakta, ParameterFakta } from "@/lib/pakar/bawaan";
 import type { FaktaDasar } from "@/lib/pakar/fakta";
-import { jalankanForwardChaining, type AturanMesin, type FaktaMesin, type LangkahInferensi } from "@/lib/pakar/inferensi";
+import { jalankanForwardChaining, type AturanMesin, type FaktaMesin } from "@/lib/pakar/inferensi";
 import { prisma } from "@/server/db/client";
 import { ambilKonteksFakta, kumpulkanFaktaDasar, type KonteksFakta } from "./fakta";
 
@@ -132,31 +132,4 @@ export async function jalankanInferensiBanyak(where: Prisma.PengajuanWhereInput)
     }
   }
   return { berhasil, gagal };
-}
-
-/** Versi inferensi untuk ditampilkan, termasuk kesimpulan dalam bentuk label. */
-export type JejakTersimpan = {
-  kesimpulan: HasilPakar;
-  label: string;
-  faktaAwal: FaktaTersimpan[];
-  langkah: LangkahInferensi[];
-  versiNomor: number;
-  dijalankanPada: Date;
-};
-
-export function bacaJejak(h: {
-  kesimpulan: HasilPakar;
-  faktaAwal: unknown;
-  langkah: unknown;
-  dijalankanPada: Date;
-  versi: { nomor: number };
-}): JejakTersimpan {
-  return {
-    kesimpulan: h.kesimpulan,
-    label: LABEL_HASIL[h.kesimpulan],
-    faktaAwal: (Array.isArray(h.faktaAwal) ? h.faktaAwal : []) as FaktaTersimpan[],
-    langkah: (Array.isArray(h.langkah) ? h.langkah : []) as LangkahInferensi[],
-    versiNomor: h.versi.nomor,
-    dijalankanPada: h.dijalankanPada,
-  };
 }

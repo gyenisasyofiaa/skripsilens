@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
 import { periksaIzin } from "@/server/auth/sesi";
+import { jalankanInferensiBanyak } from "@/server/pakar";
 import { prisma } from "@/server/db/client";
 import { perbaruiStatusAjuan } from "@/server/ajuan";
 import { hitungChecklistSyarat } from "@/server/syarat";
@@ -127,5 +128,8 @@ export async function simpanKoreksiSyarat(pengajuanId: string, data: FormData) {
       }),
     ]);
   }
+  // Koreksi syarat mengubah fakta F7/F13 semua judul dalam pengajuan ini; langsung dihitung ulang
+  // supaya rekomendasi di halaman ikut berubah.
+  await jalankanInferensiBanyak({ ajuanId: judul.ajuanId, arsip: false });
   refresh();
 }
