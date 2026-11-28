@@ -95,4 +95,5 @@ export const SYARAT_CONTOH = {
   wajibKrs: true,
   mataKuliahWajib: ["Metodologi Penelitian"],
   maksPengajuan: 3,
+  maksJudul: 3,
 };

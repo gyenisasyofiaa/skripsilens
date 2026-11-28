@@ -41,6 +41,7 @@ export async function simpanPengaturan(
   const minSksTotal = Number(teks(data, "minSksTotal"));
   const minSksPeminatan = Number(teks(data, "minSksPeminatan"));
   const maksPengajuan = Number(teks(data, "maksPengajuan") || 3);
+  const maksJudul = Number(teks(data, "maksJudul") || 3);
   const wajibKp = data.get("wajibKp") === "on";
   const wajibKrs = data.get("wajibKrs") === "on";
   const mkMentah = bacaJson<string[]>(teks(data, "mataKuliahWajib"));
@@ -75,11 +76,14 @@ export async function simpanPengaturan(
   if (!Number.isInteger(maksPengajuan) || maksPengajuan < 1 || maksPengajuan > 10) {
     return { status: "gagal", pesan: "Maksimal pengajuan harus bilangan bulat 1–10." };
   }
+  if (!Number.isInteger(maksJudul) || maksJudul < 1 || maksJudul > 3) {
+    return { status: "gagal", pesan: "Maksimal judul per pengajuan harus bilangan bulat 1–3." };
+  }
   if (peminatan.length === 0) {
     return { status: "gagal", pesan: "Isi minimal satu peminatan." };
   }
 
-  const isi = { tahunAjaran, semester, minSksTotal, minSksPeminatan, maksPengajuan, wajibKp, wajibKrs, mataKuliahWajib };
+  const isi = { tahunAjaran, semester, minSksTotal, minSksPeminatan, maksPengajuan, maksJudul, wajibKp, wajibKrs, mataKuliahWajib };
   const peminatanBaru = peminatan.map((p, urutan) => ({ ...p, urutan }));
 
   let idTersimpan: string;

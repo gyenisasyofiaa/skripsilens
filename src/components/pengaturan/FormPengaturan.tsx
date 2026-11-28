@@ -12,6 +12,7 @@ type NilaiAwal = {
   minSksTotal: number;
   minSksPeminatan: number;
   maksPengajuan: number;
+  maksJudul: number;
   wajibKp: boolean;
   wajibKrs: boolean;
   mataKuliahWajib: string[];
@@ -72,6 +73,10 @@ export default function FormPengaturan({ nilaiAwal }: { nilaiAwal: NilaiAwal }) 
         <label className="flex flex-col gap-1.5">
           <span className={kelasLabel}>Maksimal pengajuan per mahasiswa</span>
           <input type="number" name="maksPengajuan" min={1} max={10} defaultValue={nilaiAwal.maksPengajuan} className={kelasInput} />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className={kelasLabel}>Maksimal judul per pengajuan</span>
+          <input type="number" name="maksJudul" min={1} max={3} defaultValue={nilaiAwal.maksJudul} className={kelasInput} />
         </label>
       </div>
 
