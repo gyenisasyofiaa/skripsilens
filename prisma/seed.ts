@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { randomBytes, scrypt } from "node:crypto";
+import { promisify } from "node:util";
 import { PrismaClient } from "../src/generated/prisma/client";
 import type { StatusRekomendasi } from "../src/types/analisis";
 import { csvKeObjek } from "../src/lib/csv";
@@ -22,6 +24,18 @@ type HasilContoh = {
 };
 
 const PENANDA_SEED = "seed";
+
+// Sama dengan src/server/auth/password.ts (file itu memakai "server-only", jadi tidak bisa diimpor di sini).
+async function hashPassword(password: string) {
+  const salt = randomBytes(16);
+  const hash = (await promisify(scrypt)(password, salt, 64)) as Buffer;
+  return `scrypt$${salt.toString("base64")}$${hash.toString("base64")}`;
+}
+
+const AKUN_AWAL = [
+  { nama: "Admin Prodi", email: "admin@skripsilens.local", peran: "ADMIN" as const },
+  { nama: "Kaprodi Informatika", email: "kaprodi@skripsilens.local", peran: "KAPRODI" as const },
+];
 
 const HASIL_CONTOH: Record<string, HasilContoh> = {
   "2101027": { skorTotal: 84, keputusan: "DISETUJUI" },
@@ -103,6 +117,16 @@ async function main() {
         },
       });
       console.log("Periode contoh 2026/2027 Ganjil dibuat (angka syarat hanya contoh, sesuaikan di Pengaturan).");
+    }
+
+    // Akun awal hanya dibuat jika belum ada akun sama sekali. Segera ganti passwordnya setelah masuk.
+    if ((await prisma.pengguna.count()) === 0) {
+      const password = process.env.SEED_PASSWORD || "SkripsiLens2026";
+      for (const akun of AKUN_AWAL) {
+        await prisma.pengguna.create({ data: { ...akun, hashPassword: await hashPassword(password) } });
+      }
+      console.log("Akun awal dibuat (password sama untuk keduanya, segera ganti di menu Akun saya):");
+      for (const akun of AKUN_AWAL) console.log(`  ${akun.peran.padEnd(7)} ${akun.email} / ${password}`);
     }
   } finally {
     await prisma.$disconnect();

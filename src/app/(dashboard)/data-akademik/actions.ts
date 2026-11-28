@@ -1,12 +1,18 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { Prisma } from "@/generated/prisma/client";
 import { bacaDataAkademik } from "@/lib/csv";
+import { nilaiForm, skemaDataAkademik, skemaId, validasiForm, type StateForm } from "@/lib/validasi";
+import { periksaIzin } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
 import { bacaBerkasCsv } from "@/server/impor/berkas";
 import type { StateImpor } from "@/types/impor";
 
 export async function imporDataAkademik(_s: StateImpor, data: FormData): Promise<StateImpor> {
+  const akses = await periksaIzin("data-akademik:kelola");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+
   const pengaturanId = data.get("pengaturanId");
   if (typeof pengaturanId !== "string" || !pengaturanId) {
     return { status: "gagal", pesan: "Pilih periode tujuan impor." };
@@ -36,4 +42,42 @@ export async function imporDataAkademik(_s: StateImpor, data: FormData): Promise
     pesan: `${baris.length} data mahasiswa diimpor${galat.length ? `, ${galat.length} baris dilewati` : ""}.`,
     galat: galat.slice(0, 20),
   };
+}
+
+/** Tambah atau ubah satu baris data akademik (tanpa perlu impor ulang seluruh file). */
+export async function simpanBarisAkademik(_s: StateForm, data: FormData): Promise<StateForm> {
+  const akses = await periksaIzin("data-akademik:kelola");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+
+  const hasil = validasiForm(skemaDataAkademik, data);
+  if (!hasil.ok) return hasil.state;
+  const { id, ...isi } = hasil.data;
+
+  try {
+    if (id) {
+      const { count } = await prisma.dataAkademik.updateMany({ where: { id, pengaturanId: isi.pengaturanId }, data: isi });
+      if (!count) return { status: "gagal", pesan: "Data tidak ditemukan." };
+    } else {
+      await prisma.dataAkademik.create({ data: isi });
+    }
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      const pesan = `Nomor BP ${isi.nomorBp} sudah ada di periode ini.`;
+      return { status: "gagal", pesan, galat: { nomorBp: pesan }, nilai: nilaiForm(data) };
+    }
+    throw e;
+  }
+  refresh();
+  return { status: "berhasil", pesan: id ? "Data mahasiswa diperbarui." : "Data mahasiswa ditambahkan." };
+}
+
+export async function hapusBarisAkademik(_s: StateForm, data: FormData): Promise<StateForm> {
+  const akses = await periksaIzin("data-akademik:kelola");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+
+  const hasil = validasiForm(skemaId, data);
+  if (!hasil.ok) return { status: "gagal", pesan: "Data tidak valid." };
+  await prisma.dataAkademik.deleteMany({ where: { id: hasil.data.id } });
+  refresh();
+  return { status: "berhasil", pesan: "Data mahasiswa dihapus." };
 }

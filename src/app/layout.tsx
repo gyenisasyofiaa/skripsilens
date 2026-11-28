@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { Suspense } from "react";
+import Toaster from "@/components/ui/Toast";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -32,7 +34,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" className={jakarta.variable}>
-      <body className="bg-white text-neutral-900 antialiased">{children}</body>
+      <body className="bg-white text-neutral-900 antialiased">
+        {children}
+        <Suspense fallback={null}>
+          <Toaster />
+        </Suspense>
+      </body>
     </html>
   );
 }

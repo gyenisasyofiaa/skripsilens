@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import StatusBadge from "@/components/analisis/StatusBadge";
+import KeadaanKosong from "@/components/ui/KeadaanKosong";
+import { wajibMasuk } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
 import { LABEL_SINKRON } from "@/lib/rekomendasi-akhir";
 import { hitungRekomendasiAkhir } from "@/server/penilaian/rekomendasi";
@@ -45,8 +48,13 @@ function TandaDuplikat() {
   );
 }
 
+async function Sapaan() {
+  const { nama } = await wajibMasuk();
+  return <>Selamat datang, {nama}</>;
+}
+
 async function KartuRingkasan() {
-  await connection();
+  await wajibMasuk();
 
   const [total, menunggu, selesai] = await Promise.all([
     prisma.pengajuan.count(),
@@ -105,7 +113,7 @@ function KerangkaRingkasan() {
 }
 
 async function DaftarTerbaru() {
-  await connection();
+  await wajibMasuk();
 
   const terbaru = await prisma.pengajuan.findMany({
     where: { statusAnalisis: "SELESAI" },
@@ -146,10 +154,15 @@ async function DaftarTerbaru() {
 
   if (daftar.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-neutral-300 bg-white px-6 py-10 text-center">
-        <p className="text-sm font-semibold text-neutral-900">Belum ada pengajuan</p>
-        <p className="mt-1 text-sm text-neutral-600">Pengajuan yang selesai dianalisis akan tampil di sini.</p>
-      </div>
+      <KeadaanKosong
+        judul="Belum ada pengajuan"
+        pesan="Pengajuan yang selesai dianalisis akan tampil di sini."
+        aksi={
+          <Link href="/analisis/baru" className="text-sm font-semibold text-brand hover:underline">
+            Buat analisis baru
+          </Link>
+        }
+      />
     );
   }
 
@@ -160,7 +173,9 @@ async function DaftarTerbaru() {
           <li key={p.id} className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-neutral-900">{p.namaMahasiswa}</p>
+                <Link href={`/analisis/${p.id}`} className="text-sm font-semibold text-neutral-900 hover:text-brand">
+                  {p.namaMahasiswa}
+                </Link>
                 <p className="text-xs text-neutral-600">{p.nim}</p>
               </div>
               <span className="text-right text-sm font-bold text-neutral-900">
@@ -204,7 +219,9 @@ async function DaftarTerbaru() {
             {daftar.map((p) => (
               <tr key={p.id}>
                 <td className="px-4 py-3.5 align-top">
-                  <p className="font-semibold text-neutral-900">{p.namaMahasiswa}</p>
+                  <Link href={`/analisis/${p.id}`} className="font-semibold text-neutral-900 hover:text-brand">
+                    {p.namaMahasiswa}
+                  </Link>
                   <p className="text-xs text-neutral-600">{p.nim}</p>
                 </td>
                 <td className="max-w-sm px-4 py-3.5 align-top text-neutral-700">{p.judul}</td>
@@ -247,7 +264,9 @@ export default function BerandaPage() {
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-1.5">
         <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Selamat datang, Kaprodi
+          <Suspense fallback="Selamat datang">
+            <Sapaan />
+          </Suspense>
         </h1>
         <p className="text-[15px] text-neutral-600">
           Pantau pengajuan judul skripsi dan tinjau rekomendasi sistem sebelum memutuskan.
@@ -264,9 +283,18 @@ export default function BerandaPage() {
       </section>
 
       <section id="terbaru" aria-labelledby="terbaru-title" className="flex flex-col gap-4">
-        <h2 id="terbaru-title" className="text-lg font-semibold text-neutral-900">
-          Pengajuan Terbaru
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="terbaru-title" className="text-lg font-semibold text-neutral-900">
+            Pengajuan Terbaru
+          </h2>
+          <Link
+            href="/pengajuan"
+            className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline"
+          >
+            Lihat semua
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
         <Suspense fallback={<KerangkaDaftar />}>
           <DaftarTerbaru />
         </Suspense>

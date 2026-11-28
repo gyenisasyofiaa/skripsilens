@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import UploadForm from "@/components/analisis/UploadForm";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { KRITERIA, labelKebutuhan } from "@/lib/kriteria";
 import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 
@@ -19,14 +18,8 @@ const ATURAN: { status: StatusRekomendasiAkhir; syarat: string }[] = [
 export default function AnalisisBaruPage() {
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex flex-col gap-1.5">
-        <Link
-          href="/"
-          className="inline-flex min-h-8 items-center gap-1.5 self-start text-[13px] font-medium text-neutral-600 hover:text-neutral-900"
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-          Kembali ke Beranda
-        </Link>
+      <header className="flex flex-col gap-2">
+        <Breadcrumbs item={[{ label: "Daftar Pengajuan", href: "/pengajuan" }, { label: "Analisis Baru" }]} />
         <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">Analisis Baru</h1>
         <p className="max-w-3xl text-[15px] leading-relaxed text-neutral-600">
           Isi data singkat mahasiswa dan unggah Bab 1 dalam format PDF berteks (bukan hasil scan). Dokumen boleh

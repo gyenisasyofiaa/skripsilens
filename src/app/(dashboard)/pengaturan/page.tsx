@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import { CircleCheck, Plus } from "lucide-react";
 import FormPengaturan from "@/components/pengaturan/FormPengaturan";
 import { PEMINATAN_DEFAULT, SYARAT_CONTOH } from "@/lib/peminatan-default";
 import { prisma } from "@/server/db/client";
-import { aktifkanPengaturan } from "./actions";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import TombolHapus from "@/components/ui/TombolHapus";
+import { wajibIzin } from "@/server/auth/sesi";
+import { aktifkanPengaturan, hapusPengaturan } from "./actions";
 
 export const metadata: Metadata = {
   title: "Pengaturan Syarat",
@@ -17,7 +19,7 @@ function labelPeriode(p: { tahunAjaran: string; semester: string }) {
 }
 
 async function IsiPengaturan({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
-  await connection();
+  await wajibIzin("pengaturan:kelola");
   const { periode } = await searchParams;
 
   const daftar = await prisma.pengaturanSyarat.findMany({
@@ -90,11 +92,20 @@ async function IsiPengaturan({ searchParams }: { searchParams: Promise<{ periode
                     Aktif
                   </span>
                 ) : (
-                  <form action={aktifkanPengaturan.bind(null, p.id)}>
-                    <button type="submit" className="text-xs font-medium text-brand hover:underline">
-                      Jadikan aktif
-                    </button>
-                  </form>
+                  <div className="flex items-center gap-1">
+                    <form action={aktifkanPengaturan.bind(null, p.id)}>
+                      <button type="submit" className="text-xs font-medium text-brand hover:underline">
+                        Jadikan aktif
+                      </button>
+                    </form>
+                    <TombolHapus
+                      aksi={hapusPengaturan}
+                      data={{ id: p.id }}
+                      label={`Hapus periode ${labelPeriode(p)}`}
+                      judul={`Hapus periode ${labelPeriode(p)}?`}
+                      pesan={`Syarat dan ${p._count.dataAkademik} data akademik di periode ini ikut terhapus. Pengajuan lama tetap tersimpan.`}
+                    />
+                  </div>
                 )}
               </li>
             ))}
@@ -113,7 +124,8 @@ async function IsiPengaturan({ searchParams }: { searchParams: Promise<{ periode
 export default function PengaturanPage({ searchParams }: PageProps<"/pengaturan">) {
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex flex-col gap-1.5">
+      <header className="flex flex-col gap-2">
+        <Breadcrumbs item={[{ label: "Syarat Prodi" }, { label: "Pengaturan Syarat" }]} />
         <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">Pengaturan Syarat</h1>
         <p className="max-w-3xl text-[15px] leading-relaxed text-neutral-600">
           Atur syarat pengajuan judul per tahun ajaran dan semester. Angka di sini dipakai untuk checklist syarat di

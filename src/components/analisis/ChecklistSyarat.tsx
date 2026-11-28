@@ -19,7 +19,16 @@ const LABEL_SUMBER: Record<Butir["sumber"], string> = {
   TIDAK_ADA_DATA: "Tidak ada data",
 };
 
-export default function ChecklistSyarat({ pengajuanId, butir }: { pengajuanId: string; butir: Butir[] }) {
+export default function ChecklistSyarat({
+  pengajuanId,
+  butir,
+  bolehUbah = true,
+}: {
+  pengajuanId: string;
+  butir: Butir[];
+  /** Hanya Kaprodi yang boleh mengoreksi; peran lain melihat saja. */
+  bolehUbah?: boolean;
+}) {
   const [menyimpan, mulai] = useTransition();
 
   function ubah(kode: string, nilai: string) {
@@ -47,17 +56,19 @@ export default function ChecklistSyarat({ pengajuanId, butir }: { pengajuanId: s
               </span>
             </div>
           </div>
-          <select
-            aria-label={`Koreksi ${b.label}`}
-            value={b.manual === null ? "ikuti-data" : b.manual ? "ya" : "tidak"}
-            disabled={menyimpan}
-            onChange={(e) => ubah(b.kode, e.target.value)}
-            className="ml-6.5 min-h-9 rounded-lg border border-neutral-300 bg-white px-2 text-[13px]"
-          >
-            <option value="ikuti-data">Ikuti data</option>
-            <option value="ya">Terpenuhi</option>
-            <option value="tidak">Belum terpenuhi</option>
-          </select>
+          {bolehUbah && (
+            <select
+              aria-label={`Koreksi ${b.label}`}
+              value={b.manual === null ? "ikuti-data" : b.manual ? "ya" : "tidak"}
+              disabled={menyimpan}
+              onChange={(e) => ubah(b.kode, e.target.value)}
+              className="ml-6.5 min-h-9 rounded-lg border border-neutral-300 bg-white px-2 text-[13px]"
+            >
+              <option value="ikuti-data">Ikuti data</option>
+              <option value="ya">Terpenuhi</option>
+              <option value="tidak">Belum terpenuhi</option>
+            </select>
+          )}
         </li>
       ))}
     </ul>

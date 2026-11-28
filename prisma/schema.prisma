@@ -2,6 +2,7 @@ generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
 }
+
 datasource db {
   provider = "postgresql"
 }
@@ -42,6 +43,12 @@ enum JenisKeputusan {
   DISETUJUI
   REVISI
   DITOLAK
+}
+
+/// ADMIN = staf/operator prodi (kelola akun & data), KAPRODI = pengambil keputusan.
+enum Peran {
+  ADMIN
+  KAPRODI
 }
 
 model Pengajuan {
@@ -105,13 +112,15 @@ model SkorKriteria {
 }
 
 model Keputusan {
-  id             String         @id @default(uuid())
-  pengajuanId    String         @unique
-  keputusan      JenisKeputusan
-  catatan        String?
-  diputuskanPada DateTime       @default(now())
+  id               String         @id @default(uuid())
+  pengajuanId      String         @unique
+  keputusan        JenisKeputusan
+  catatan          String?
+  diputuskanPada   DateTime       @default(now())
+  diputuskanOlehId String?
 
-  pengajuan Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuan      Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  diputuskanOleh Pengguna? @relation(fields: [diputuskanOlehId], references: [id], onDelete: SetNull)
 
   @@map("keputusan")
 }
@@ -197,4 +206,54 @@ model JudulTerdahulu {
   dibuatPada DateTime @default(now())
 
   @@map("judul_terdahulu")
+}
+
+/// Akun yang boleh masuk ke SkripsiLens. Akun dibuat oleh Admin (tidak ada pendaftaran publik).
+model Pengguna {
+  id             String    @id @default(uuid())
+  nama           String
+  email          String    @unique
+  /// Hash scrypt (format: scrypt$salt$hash). Password asli tidak pernah disimpan.
+  hashPassword   String
+  peran          Peran     @default(KAPRODI)
+  aktif          Boolean   @default(true)
+  /// Penghitung gagal masuk berturut-turut untuk mengunci akun sementara.
+  gagalMasuk     Int       @default(0)
+  terkunciSampai DateTime?
+  terakhirMasuk  DateTime?
+  dibuatPada     DateTime  @default(now())
+  diperbaruiPada DateTime  @updatedAt
+
+  sesi       Sesi[]
+  tokenReset TokenResetPassword[]
+  keputusan  Keputusan[]
+
+  @@map("pengguna")
+}
+
+/// Sesi login. `id` berisi hash SHA-256 dari token di cookie, jadi token asli tidak tersimpan di database.
+model Sesi {
+  id          String   @id
+  penggunaId  String
+  kedaluwarsa DateTime
+  dibuatPada  DateTime @default(now())
+
+  pengguna Pengguna @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
+
+  @@index([penggunaId])
+  @@map("sesi")
+}
+
+/// Token sekali pakai untuk fitur lupa password (disimpan sebagai hash SHA-256).
+model TokenResetPassword {
+  id          String    @id
+  penggunaId  String
+  kedaluwarsa DateTime
+  dipakaiPada DateTime?
+  dibuatPada  DateTime  @default(now())
+
+  pengguna Pengguna @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
+
+  @@index([penggunaId])
+  @@map("token_reset_password")
 }

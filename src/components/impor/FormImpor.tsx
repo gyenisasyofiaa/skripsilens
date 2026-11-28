@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { CircleCheck, LoaderCircle, Upload } from "lucide-react";
+import { useToastHasil } from "@/components/ui/Toast";
 import type { StateImpor } from "@/types/impor";
 
 type FormImporProps = {
@@ -12,6 +13,7 @@ type FormImporProps = {
 
 export default function FormImpor({ aksi, label, periode }: FormImporProps) {
   const [state, kirim, mengimpor] = useActionState(aksi, { status: "awal" });
+  useToastHasil(state);
 
   return (
     <form action={kirim} className="flex flex-col gap-3">

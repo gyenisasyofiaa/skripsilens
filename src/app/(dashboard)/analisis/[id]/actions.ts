@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
+import { periksaIzin } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
 import { hitungChecklistSyarat } from "@/server/syarat";
 
@@ -20,6 +21,9 @@ export async function simpanKeputusan(
   _sebelumnya: StateKeputusan,
   data: FormData,
 ): Promise<StateKeputusan> {
+  const akses = await periksaIzin("keputusan:tetapkan");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+
   const keputusan = data.get("keputusan");
   const catatanMentah = data.get("catatan");
   const catatan = typeof catatanMentah === "string" ? catatanMentah.trim() : "";
@@ -72,8 +76,13 @@ export async function simpanKeputusan(
 
     await prisma.keputusan.upsert({
       where: { pengajuanId },
-      create: { pengajuanId, keputusan: jenis, catatan: catatan || null },
-      update: { keputusan: jenis, catatan: catatan || null, diputuskanPada: new Date() },
+      create: { pengajuanId, keputusan: jenis, catatan: catatan || null, diputuskanOlehId: akses.pengguna.id },
+      update: {
+        keputusan: jenis,
+        catatan: catatan || null,
+        diputuskanPada: new Date(),
+        diputuskanOlehId: akses.pengguna.id,
+      },
     });
   } catch (error) {
     console.error(`Gagal menyimpan keputusan untuk ${pengajuanId}:`, error);
@@ -85,6 +94,8 @@ export async function simpanKeputusan(
 }
 
 export async function simpanKoreksiSyarat(pengajuanId: string, data: FormData) {
+  const akses = await periksaIzin("syarat:koreksi");
+  if (!akses.ok) return;
   const kode = data.get("kode");
   const nilai = data.get("nilai");
   if (typeof kode !== "string" || kode.length === 0 || kode.length > 200) return;

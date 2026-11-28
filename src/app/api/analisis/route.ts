@@ -1,4 +1,6 @@
 import { NextResponse, after } from "next/server";
+import { skemaPengajuanBaru } from "@/lib/validasi";
+import { periksaIzin } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
 import { ekstrakTeksPdf } from "@/server/parsing/extract-text";
 import { segmentasiBab1 } from "@/server/parsing/segment";
@@ -8,19 +10,14 @@ import { BerkasTidakValidError, hapusFile, simpanPdf } from "@/server/storage";
 
 export const maxDuration = 300;
 
-const MAKS_PANJANG_NAMA = 100;
-const MAKS_PANJANG_JUDUL = 300;
-
-function ambilTeks(data: FormData, kunci: string) {
-  const nilai = data.get(kunci);
-  return typeof nilai === "string" ? nilai.trim() : "";
-}
-
 function balasGalat(pesan: string, status: number) {
   return NextResponse.json({ pesan }, { status });
 }
 
 export async function POST(request: Request) {
+  const akses = await periksaIzin("pengajuan:buat");
+  if (!akses.ok) return balasGalat(akses.pesan, akses.status);
+
   let data: FormData;
   try {
     data = await request.formData();
@@ -28,24 +25,22 @@ export async function POST(request: Request) {
     return balasGalat("Data form tidak dapat dibaca.", 400);
   }
 
-  const namaMahasiswa = ambilTeks(data, "nama");
-  const nim = ambilTeks(data, "nim");
-  const judul = ambilTeks(data, "judul");
-  const pembimbing = ambilTeks(data, "pembimbing");
+  const teks = (kunci: string) => {
+    const nilai = data.get(kunci);
+    return typeof nilai === "string" ? nilai : "";
+  };
+  const isian = skemaPengajuanBaru.safeParse({
+    nama: teks("nama"),
+    nim: teks("nim"),
+    judul: teks("judul"),
+    pembimbing: teks("pembimbing"),
+  });
+  if (!isian.success) {
+    return balasGalat(isian.error.issues[0]?.message ?? "Isian tidak valid.", 400);
+  }
+  const { nama: namaMahasiswa, nim, judul, pembimbing } = isian.data;
   const berkas = data.get("berkas");
 
-  if (namaMahasiswa.length < 3 || namaMahasiswa.length > MAKS_PANJANG_NAMA) {
-    return balasGalat("Nama mahasiswa harus 3 sampai 100 karakter.", 400);
-  }
-  if (!/^\d{5,15}$/.test(nim)) {
-    return balasGalat("NIM hanya berisi angka, 5 sampai 15 digit.", 400);
-  }
-  if (judul.length < 10 || judul.length > MAKS_PANJANG_JUDUL) {
-    return balasGalat("Judul harus 10 sampai 300 karakter.", 400);
-  }
-  if (pembimbing.length > MAKS_PANJANG_NAMA) {
-    return balasGalat("Nama pembimbing maksimal 100 karakter.", 400);
-  }
   if (!(berkas instanceof File)) {
     return balasGalat("Dokumen Bab 1 wajib diunggah.", 400);
   }
@@ -68,8 +63,8 @@ export async function POST(request: Request) {
         namaMahasiswa,
         nim,
         judul,
-        pembimbing: pembimbing || null,
-        namaFile: berkas.name,
+        pembimbing,
+        namaFile: berkas.name.slice(0, 200),
         pathFile,
         teksDokumen: teks,
         cakupan,

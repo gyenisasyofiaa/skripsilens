@@ -1,27 +1,32 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import Link from "next/link";
 import { Download } from "lucide-react";
+import { KotakCari, PilihFilter } from "@/components/daftar/KontrolDaftar";
+import Paginasi from "@/components/daftar/Paginasi";
+import TombolEkspor from "@/components/daftar/TombolEkspor";
 import FormImpor from "@/components/impor/FormImpor";
-import DaftarJudul from "@/components/judul/DaftarJudul";
-import FormTambahJudul from "@/components/judul/FormTambahJudul";
-import { prisma } from "@/server/db/client";
+import FormJudul from "@/components/judul/FormJudul";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import Dialog from "@/components/ui/Dialog";
+import KeadaanKosong from "@/components/ui/KeadaanKosong";
+import TombolHapus from "@/components/ui/TombolHapus";
+import { buatHref, rapikanParam, type ParamDaftar } from "@/lib/daftar";
+import { wajibIzin } from "@/server/auth/sesi";
+import { URUTAN_JUDUL, ambilDaftarJudul } from "@/server/daftar/referensi";
 import { ambilPeminatanAktif } from "@/server/syarat";
-import {
-  hapusJudulTerdahulu,
-  hapusSemuaJudulTerdahulu,
-  imporJudulTerdahulu,
-  tambahJudulTerdahulu,
-} from "./actions";
+import { hapusJudulTerdahulu, hapusSemuaJudulTerdahulu, imporJudulTerdahulu } from "./actions";
 
 export const metadata: Metadata = {
   title: "Judul Terdahulu",
 };
 
+type SearchParams = PageProps<"/judul-terdahulu">["searchParams"];
+
 function Kartu({ judul, aksi, children }: { judul: string; aksi?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold text-neutral-900">{judul}</h2>
         {aksi}
       </div>
@@ -30,75 +35,159 @@ function Kartu({ judul, aksi, children }: { judul: string; aksi?: React.ReactNod
   );
 }
 
-async function IsiJudulTerdahulu() {
-  await connection();
+async function opsiPeminatan(dariData: { nilai: string; label: string }[]) {
+  const aktif = await ambilPeminatanAktif();
+  return [...new Set([...aktif.map((p) => p.nama), ...dariData.filter((d) => d.nilai !== "__tanpa__").map((d) => d.label)])].sort();
+}
 
-  const [daftar, peminatanAktif] = await Promise.all([
-    prisma.judulTerdahulu.findMany({
-      orderBy: [{ dibuatPada: "desc" }, { judul: "asc" }],
-      // Nama dan Nomor BP sengaja tidak diambil: halaman ini hanya untuk cek kebaruan judul.
-      select: { id: true, judul: true, peminatan: true, status: true, tahun: true },
-    }),
-    ambilPeminatanAktif(),
-  ]);
-
-  const opsiPeminatan = [
-    ...new Set([...peminatanAktif.map((p) => p.nama), ...daftar.flatMap((j) => (j.peminatan ? [j.peminatan] : []))]),
-  ].sort();
-
+function ChipPeminatan({ p, nilai, label, jumlah }: { p: ParamDaftar; nilai?: string; label: string; jumlah: number }) {
+  const aktif = (p.peminatan ?? "") === (nilai ?? "");
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <Kartu
-        judul="Daftar judul"
-        aksi={
-          daftar.length > 0 && (
-            <form action={hapusSemuaJudulTerdahulu}>
-              <button type="submit" className="text-xs font-medium text-red-700 hover:underline">
-                Hapus semua
-              </button>
-            </form>
-          )
-        }
-      >
-        <DaftarJudul daftar={daftar} hapus={hapusJudulTerdahulu} />
-      </Kartu>
-
-      <div className="flex flex-col gap-6">
-        <Kartu judul="Tambah satu judul">
-          <FormTambahJudul aksi={tambahJudulTerdahulu} peminatan={opsiPeminatan} />
-        </Kartu>
-        <Kartu judul="Impor dari CSV">
-          <p className="text-[13px] leading-relaxed text-neutral-600">
-            Kolom: <code>judul</code> (wajib), <code>peminatan, status, tahun</code>. Judul yang sudah ada dilewati.
-          </p>
-          <a
-            href="/templat/judul-terdahulu.csv"
-            download
-            className="inline-flex min-h-9 items-center gap-1.5 self-start text-[13px] font-medium text-brand hover:underline"
-          >
-            <Download className="size-4" aria-hidden="true" />
-            Unduh templat CSV
-          </a>
-          <FormImpor aksi={imporJudulTerdahulu} label="File CSV" />
-        </Kartu>
-      </div>
-    </div>
+    <Link
+      href={buatHref("/judul-terdahulu", p, { peminatan: nilai, halaman: undefined })}
+      scroll={false}
+      aria-current={aktif ? "true" : undefined}
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium ${
+        aktif ? "border-brand bg-brand text-white" : "border-neutral-300 bg-white text-neutral-700 hover:border-brand"
+      }`}
+    >
+      {label}
+      <span className={aktif ? "text-white/80" : "text-neutral-500"}>{jumlah}</span>
+    </Link>
   );
 }
 
-export default function JudulTerdahuluPage() {
+async function DaftarJudul({ searchParams }: { searchParams: SearchParams }) {
+  await wajibIzin("judul:kelola");
+  const p = rapikanParam(await searchParams);
+  const { daftar, total, halaman, per, peminatan, status, jumlahSemua } = await ambilDaftarJudul(p);
+  const pilihanPeminatan = await opsiPeminatan(peminatan);
+  const adaFilter = Boolean(p.cari || p.peminatan || p.status);
+
+  return (
+    <Kartu
+      judul={`Daftar judul (${jumlahSemua.toLocaleString("id-ID")})`}
+      aksi={
+        <div className="flex flex-wrap items-center gap-3">
+          <TombolEkspor jenis="judul-terdahulu" param={p} />
+          {jumlahSemua > 0 && (
+            <TombolHapus
+              aksi={hapusSemuaJudulTerdahulu}
+              tampilan="teks"
+              label="Hapus semua"
+              judul="Hapus semua judul terdahulu?"
+              labelKonfirmasi="Ya, hapus semua"
+              pesan={`${jumlahSemua.toLocaleString("id-ID")} judul akan dihapus dan cek duplikasi tidak punya pembanding sampai Anda mengimpor lagi. Unduh Excel dulu sebagai cadangan.`}
+            />
+          )}
+        </div>
+      }
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <Suspense>
+          <KotakCari placeholder="Cari judul, metode, atau objek, misal: k-means" label="Cari judul terdahulu" />
+          <div className="grid w-full grid-cols-2 gap-3 sm:w-auto">
+            <PilihFilter nama="status" label="Status" opsi={status.map((s) => ({ nilai: s, label: s }))} />
+            <PilihFilter
+              nama="urut"
+              label="Urutkan"
+              semua={null}
+              opsi={Object.entries(URUTAN_JUDUL).map(([nilai, { label }]) => ({ nilai, label }))}
+            />
+          </div>
+        </Suspense>
+      </div>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Saring per peminatan">
+        <ChipPeminatan p={p} label="Semua" jumlah={jumlahSemua} />
+        {peminatan.map((k) => (
+          <ChipPeminatan key={k.nilai} p={p} nilai={k.nilai} label={k.label} jumlah={k.jumlah} />
+        ))}
+      </div>
+
+      {daftar.length === 0 ? (
+        <KeadaanKosong
+          jenis={adaFilter ? "tidak-ditemukan" : "kosong"}
+          judul={adaFilter ? "Tidak ada judul yang cocok" : "Belum ada judul terdahulu"}
+          pesan={adaFilter ? "Coba kata kunci lain atau pilih peminatan Semua." : "Tambahkan manual atau impor CSV dari repository prodi."}
+        />
+      ) : (
+        <ol className="flex flex-col divide-y divide-neutral-100">
+          {daftar.map((j) => (
+            <li key={j.id} className="flex items-start gap-2 py-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-[13px] leading-relaxed font-medium text-neutral-900">{j.judul}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-600">
+                  <span className={`rounded-full px-2 py-0.5 ${j.peminatan ? "bg-brand/10 font-medium text-brand" : "bg-neutral-100"}`}>
+                    {j.peminatan ?? "Tanpa peminatan"}
+                  </span>
+                  {[j.status, j.tahun].filter(Boolean).join(" · ")}
+                </span>
+              </div>
+              <Dialog judul="Ubah judul terdahulu" label={`Ubah judul ${j.judul}`}>
+                <FormJudul awal={j} peminatan={pilihanPeminatan} />
+              </Dialog>
+              <TombolHapus
+                aksi={hapusJudulTerdahulu}
+                data={{ id: j.id }}
+                label={`Hapus judul ${j.judul}`}
+                judul="Hapus judul ini?"
+                pesan={<>“{j.judul}” tidak lagi dipakai sebagai pembanding cek duplikasi.</>}
+              />
+            </li>
+          ))}
+        </ol>
+      )}
+      <Paginasi dasar="/judul-terdahulu" param={p} halaman={halaman} per={per} total={total} />
+    </Kartu>
+  );
+}
+
+async function FormSamping() {
+  await wajibIzin("judul:kelola");
+  const peminatan = (await ambilPeminatanAktif()).map((p) => p.nama);
+  return <FormJudul peminatan={peminatan} />;
+}
+
+export default function JudulTerdahuluPage({ searchParams }: PageProps<"/judul-terdahulu">) {
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex flex-col gap-1.5">
+      <header className="flex flex-col gap-2">
+        <Breadcrumbs item={[{ label: "Referensi" }, { label: "Judul Terdahulu" }]} />
         <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">Judul Terdahulu</h1>
         <p className="max-w-3xl text-[15px] leading-relaxed text-neutral-600">
           Daftar judul skripsi yang sudah pernah diteliti di prodi. Setiap pengajuan baru dibandingkan dengan daftar ini
           dan dengan pengajuan lain di SkripsiLens untuk cek duplikasi.
         </p>
       </header>
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />}>
-        <IsiJudulTerdahulu />
-      </Suspense>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />}>
+          <DaftarJudul searchParams={searchParams} />
+        </Suspense>
+
+        <div className="flex flex-col gap-6">
+          <Kartu judul="Tambah satu judul">
+            <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-neutral-100" />}>
+              <FormSamping />
+            </Suspense>
+          </Kartu>
+          <Kartu judul="Impor dari CSV">
+            <p className="text-[13px] leading-relaxed text-neutral-600">
+              Kolom: <code>judul</code> (wajib), <code>peminatan, status, tahun</code>. Judul yang sudah ada dilewati. File
+              CSV dari tombol unduh juga bisa diimpor ulang.
+            </p>
+            <a
+              href="/templat/judul-terdahulu.csv"
+              download
+              className="inline-flex min-h-9 items-center gap-1.5 self-start text-[13px] font-medium text-brand hover:underline"
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Unduh templat CSV
+            </a>
+            <FormImpor aksi={imporJudulTerdahulu} label="File CSV" />
+          </Kartu>
+        </div>
+      </div>
     </div>
   );
 }

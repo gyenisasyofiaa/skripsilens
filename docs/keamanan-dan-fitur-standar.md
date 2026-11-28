@@ -1,0 +1,60 @@
+# Keamanan dan Fitur Standar SkripsiLens
+
+Dokumen ini merangkum fitur standar aplikasi web yang diterapkan di SkripsiLens beserta letak kodenya, untuk dirujuk di laporan skripsi (Bab Implementasi).
+
+## 1. Autentikasi
+
+| Fitur | Cara kerja | File |
+| --- | --- | --- |
+| Login | Email + password. Password dicocokkan dengan hash **scrypt** (bawaan Node.js) memakai `timingSafeEqual`. | `src/app/(auth)/actions.ts`, `src/server/auth/password.ts` |
+| Sesi | Token acak 32 byte disimpan di cookie `httpOnly`, `sameSite=lax`, `secure` (saat produksi). Di database hanya disimpan **hash SHA-256** token. Berlaku 12 jam. | `src/server/auth/sesi.ts` |
+| Logout | Sesi dihapus dari database dan cookie dihapus. | `keluar()` di `src/app/(auth)/actions.ts` |
+| Register | Sistem internal prodi, jadi **tidak ada pendaftaran publik**. Akun dibuat Admin di menu *Kelola Pengguna*. Dua akun awal dibuat oleh `npm run db:seed`. | `src/app/(dashboard)/pengguna/` |
+| Lupa password | Token sekali pakai (hash SHA-256 di DB), berlaku 30 menit. Pesan yang sama untuk email terdaftar/tidak agar daftar email tidak bocor. Karena belum ada SMTP, tautan dicetak di terminal `npm run dev`. Admin juga bisa mengatur ulang password dari *Kelola Pengguna*. | `src/server/auth/email.ts` |
+| Ganti password | Wajib memasukkan password lama; semua sesi lain diakhiri. | `src/app/(dashboard)/akun/` |
+| Penguncian akun | 5 kali salah password berturut-turut → akun terkunci 15 menit (mencegah brute force). | `masuk()` |
+
+## 2. Otorisasi (hak akses per peran)
+
+Tabel izin ada di `src/lib/izin.ts`:
+
+| Tindakan | Admin Prodi | Kaprodi |
+| --- | :---: | :---: |
+| Lihat & buat pengajuan, ubah data mahasiswa | ✓ | ✓ |
+| Hapus pengajuan | ✓ | – |
+| Tetapkan keputusan, koreksi checklist syarat | – | ✓ |
+| Pengaturan syarat per periode | – | ✓ |
+| Data akademik & judul terdahulu | ✓ | ✓ |
+| Kelola pengguna | ✓ | – |
+
+Pemeriksaan dilakukan berlapis (pola *Data Access Layer* dari dokumentasi Next.js):
+
+1. `src/proxy.ts` — pemeriksaan awal: tanpa cookie sesi langsung diarahkan ke `/masuk` (API mendapat 401).
+2. Setiap halaman memanggil `wajibMasuk()` / `wajibIzin()`.
+3. Setiap Server Action dan Route Handler memanggil `periksaIzin()` sendiri, karena aksi bisa dipanggil langsung tanpa membuka halamannya.
+4. Menu sidebar disembunyikan sesuai peran (hanya tampilan, bukan pengaman utama).
+
+## 3. Keamanan dasar
+
+| Ancaman | Penanganan |
+| --- | --- |
+| **SQL Injection** | Semua query lewat Prisma, yang mengirim nilai sebagai parameter terpisah (*parameterized query*). Tidak ada SQL yang dirangkai dari teks input. |
+| **XSS** | React meng-*escape* semua teks yang ditampilkan. Kode tidak memakai `dangerouslySetInnerHTML`. Cookie sesi `httpOnly` sehingga tidak bisa dicuri lewat JavaScript. |
+| **CSRF** | Server Actions Next.js hanya menerima `POST` dan membandingkan header `Origin` dengan `Host`; cookie sesi `sameSite=lax`. Jadi tidak perlu token CSRF manual. |
+| **Validasi input** | Skema **zod** di `src/lib/validasi.ts` dipakai ulang di server untuk semua form, karena validasi di browser bisa dilewati. File PDF dicek tanda `%PDF-` dan ukurannya. |
+| **CSV/Formula injection** | Saat ekspor, sel yang diawali `= + - @` diberi awalan `'` agar tidak dijalankan Excel sebagai rumus (`src/server/ekspor.ts`). |
+| **Clickjacking, MIME sniffing** | Header `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` di `next.config.ts`. |
+| **HTTPS (SSL)** | Diatur saat deployment (Vercel atau Nginx + Let's Encrypt). Saat produksi, header `Strict-Transport-Security` (HSTS) aktif dan cookie sesi memakai `secure`. |
+| **Open redirect** | Parameter `?lanjut=` setelah login hanya menerima alamat internal (`tujuanAman()`). |
+
+## 4. Pengelolaan data dan UX
+
+- **Pencarian, filter, urutan, halaman**: semua daftar (Daftar Pengajuan, Data Akademik, Judul Terdahulu, Kelola Pengguna) diproses di server dan disimpan di URL (`?cari=&status=&urut=&halaman=&per=`), sehingga hasil bisa dibagikan/di-*bookmark*. Komponen: `src/components/daftar/`.
+- **CRUD**: tambah, lihat, ubah (dialog), hapus (dengan konfirmasi) untuk pengajuan, judul terdahulu, data akademik, periode syarat, dan pengguna. Judul pengajuan sengaja tidak bisa diubah karena skor dihitung dari judul itu.
+- **Ekspor**: Excel (.xlsx) dan CSV mengikuti filter yang aktif (`/api/ekspor/[jenis]`). Laporan hasil penilaian per pengajuan bisa dicetak atau disimpan sebagai PDF (`/analisis/[id]/cetak`). **Impor** CSV untuk data akademik dan judul terdahulu.
+- **Umpan balik**: toast hijau/merah setelah aksi (`src/components/ui/Toast.tsx`), pesan galat merah di bawah kolom yang salah.
+- **Loading**: skeleton abu-abu (`loading.tsx` dan fallback `Suspense`), spinner di tombol saat memproses.
+- **Empty state**: `src/components/ui/KeadaanKosong.tsx` (data kosong vs. pencarian tidak ditemukan).
+- **Halaman galat**: 404 (`not-found.tsx`), 403 (`/akses-ditolak`), 500 (`error.tsx`, `global-error.tsx`).
+- **Navigasi**: sidebar per peran + breadcrumbs (`src/components/ui/Breadcrumbs.tsx`).
+- **Responsif**: tabel berubah menjadi kartu di layar ponsel, sidebar menjadi menu laci.

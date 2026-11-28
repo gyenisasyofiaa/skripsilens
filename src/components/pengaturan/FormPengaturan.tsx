@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { CircleCheck, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { simpanPengaturan, type StatePengaturan } from "@/app/(dashboard)/pengaturan/actions";
+import { useToastHasil } from "@/components/ui/Toast";
 
 type NilaiAwal = {
   id: string;
@@ -24,6 +25,7 @@ const kelasLabel = "text-[13px] font-semibold text-neutral-900";
 
 export default function FormPengaturan({ nilaiAwal }: { nilaiAwal: NilaiAwal }) {
   const [state, aksi, menyimpan] = useActionState(simpanPengaturan, STATE_AWAL);
+  useToastHasil(state);
   const [mataKuliah, setMataKuliah] = useState(nilaiAwal.mataKuliahWajib);
   const [peminatan, setPeminatan] = useState(
     nilaiAwal.peminatan.map((p) => ({ nama: p.nama, kataKunci: p.kataKunci.join(", ") })),

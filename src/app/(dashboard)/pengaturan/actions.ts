@@ -3,7 +3,10 @@
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import type { Semester } from "@/generated/prisma/enums";
+import { skemaId, validasiForm, type StateForm } from "@/lib/validasi";
+import { periksaIzin } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
+import { setPesanKilat } from "@/server/pesan-kilat";
 
 export type StatePengaturan = {
   status: "awal" | "berhasil" | "gagal";
@@ -29,6 +32,9 @@ export async function simpanPengaturan(
   _sebelumnya: StatePengaturan,
   data: FormData,
 ): Promise<StatePengaturan> {
+  const akses = await periksaIzin("pengaturan:kelola");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+
   const id = teks(data, "id");
   const tahunAjaran = teks(data, "tahunAjaran");
   const semester = teks(data, "semester") as Semester;
@@ -36,13 +42,20 @@ export async function simpanPengaturan(
   const minSksPeminatan = Number(teks(data, "minSksPeminatan"));
   const wajibKp = data.get("wajibKp") === "on";
   const wajibKrs = data.get("wajibKrs") === "on";
-  const mataKuliahWajib = (bacaJson<string[]>(teks(data, "mataKuliahWajib")) ?? [])
-    .map((m) => String(m).trim())
-    .filter(Boolean);
-  const peminatan = (bacaJson<Peminatan[]>(teks(data, "peminatan")) ?? [])
+  const mkMentah = bacaJson<string[]>(teks(data, "mataKuliahWajib"));
+  const mataKuliahWajib = (Array.isArray(mkMentah) ? mkMentah : [])
+    .map((m) => String(m).trim().slice(0, 100))
+    .filter(Boolean)
+    .slice(0, 50);
+  const peminatanMentah = bacaJson<Peminatan[]>(teks(data, "peminatan"));
+  const peminatan = (Array.isArray(peminatanMentah) ? peminatanMentah : [])
+    .slice(0, 30)
     .map((p) => ({
-      nama: String(p.nama ?? "").trim(),
-      kataKunci: (Array.isArray(p.kataKunci) ? p.kataKunci : []).map((k) => String(k).trim()).filter(Boolean),
+      nama: String(p?.nama ?? "").trim().slice(0, 100),
+      kataKunci: (Array.isArray(p?.kataKunci) ? p.kataKunci : [])
+        .map((k) => String(k).trim().slice(0, 60))
+        .filter(Boolean)
+        .slice(0, 100),
     }))
     .filter((p) => p.nama);
 
@@ -97,15 +110,36 @@ export async function simpanPengaturan(
     return { status: "gagal", pesan: "Pengaturan gagal disimpan. Coba lagi." };
   }
 
-  if (!id) redirect(`/pengaturan?periode=${idTersimpan}`);
+  if (!id) {
+    await setPesanKilat("Periode baru dibuat.");
+    redirect(`/pengaturan?periode=${idTersimpan}`);
+  }
   refresh();
   return { status: "berhasil", pesan: "Pengaturan tersimpan." };
 }
 
 export async function aktifkanPengaturan(id: string) {
+  const akses = await periksaIzin("pengaturan:kelola");
+  if (!akses.ok) return;
   await prisma.$transaction([
     prisma.pengaturanSyarat.updateMany({ where: { aktif: true }, data: { aktif: false } }),
     prisma.pengaturanSyarat.update({ where: { id }, data: { aktif: true } }),
   ]);
   refresh();
+}
+
+export async function hapusPengaturan(_s: StateForm, data: FormData): Promise<StateForm> {
+  const akses = await periksaIzin("pengaturan:kelola");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+
+  const hasil = validasiForm(skemaId, data);
+  if (!hasil.ok) return { status: "gagal", pesan: "Data tidak valid." };
+  const periode = await prisma.pengaturanSyarat.findUnique({ where: { id: hasil.data.id }, select: { aktif: true } });
+  if (!periode) return { status: "gagal", pesan: "Periode tidak ditemukan." };
+  if (periode.aktif) return { status: "gagal", pesan: "Periode aktif tidak dapat dihapus. Aktifkan periode lain dulu." };
+
+  // Data akademik periode ini ikut terhapus; pengajuan lama tetap ada tetapi tidak lagi terikat periode.
+  await prisma.pengaturanSyarat.delete({ where: { id: hasil.data.id } });
+  await setPesanKilat("Periode dihapus.");
+  redirect("/pengaturan");
 }

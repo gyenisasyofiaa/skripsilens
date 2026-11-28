@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { CircleCheck, LoaderCircle } from "lucide-react";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
 import { simpanKeputusan, type StateKeputusan } from "@/app/(dashboard)/analisis/[id]/actions";
+import { useToastHasil } from "@/components/ui/Toast";
 
 const PILIHAN: { nilai: JenisKeputusan; label: string; deskripsi: string; kelasAktif: string }[] = [
   {
@@ -37,6 +38,7 @@ type FormKeputusanProps = {
 
 export default function FormKeputusan({ pengajuanId, keputusan, catatan, syaratLengkap }: FormKeputusanProps) {
   const [state, aksi, menyimpan] = useActionState(simpanKeputusan.bind(null, pengajuanId), STATE_AWAL);
+  useToastHasil(state);
   const keputusanTerpilih = state.nilai?.keputusan ?? keputusan;
   const catatanTerisi = state.nilai?.catatan ?? catatan ?? "";
 
