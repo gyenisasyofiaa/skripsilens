@@ -4,7 +4,8 @@
  * Technopreneur, Networking).
  *
  * - Judul yang belum ada ditambahkan; judul yang sudah ada (judul sama, abaikan huruf besar/kecil
- *   dan tanda baca) tidak diduplikasi.
+ *   dan tanda baca) tidak diduplikasi, tetapi disamakan dengan CSV (peminatan, status, nama, NO BP,
+ *   tahun) untuk kolom yang terisi di CSV dan nilainya berbeda.
  * - Bawaan: label peminatan dari repository prodi dipertahankan. Kata kunci hanya dipakai bila label
  *   kosong atau bukan salah satu peminatan aktif.
  * - Dengan --klasifikasi-ulang: peminatan SEMUA judul ditentukan dari kata kunci (judul yang sudah ada
@@ -83,15 +84,18 @@ try {
   console.log(`Mode    : ${terapkan && prisma ? "TERAPKAN (menulis ke database)" : "RENCANA SAJA (tidak menulis apa pun)"}`);
   console.log(`Peminatan: ${klasifikasiUlang ? "ditentukan ulang dari kata kunci" : "label repository dipertahankan"}\n`);
 
-  const sudahAda = new Map<string, { id: string; peminatan: string | null }>();
+  type Lama = { id: string; peminatan: string | null; status: string | null; nama: string | null; nomorBp: string | null; tahun: number | null };
+  const sudahAda = new Map<string, Lama>();
   if (prisma) {
-    for (const j of await prisma.judulTerdahulu.findMany({ select: { id: true, judul: true, peminatan: true } })) {
-      sudahAda.set(normalisasiJudul(j.judul), { id: j.id, peminatan: j.peminatan });
-    }
+    const semua = await prisma.judulTerdahulu.findMany({
+      select: { id: true, judul: true, peminatan: true, status: true, nama: true, nomorBp: true, tahun: true },
+    });
+    for (const { judul, ...j } of semua) sudahAda.set(normalisasiJudul(judul), j);
   }
 
   const baru: { judul: string; peminatan: string | null; status: string | null; nama: string | null; nomorBp: string | null; tahun: number | null }[] = [];
-  const ubah: { id: string; judul: string; dari: string | null; ke: string }[] = [];
+  const ubah: { id: string; judul: string; data: Partial<Omit<Lama, "id">>; ringkas: string[] }[] = [];
+  const perStatus = new Map<string, number>();
   const seri: { judul: string; pilihan: string }[] = [];
   const tanpaKunci: { judul: string; label: string | null }[] = [];
   const berubahDariRepo: { judul: string; dari: string | null; ke: string | null }[] = [];
@@ -111,18 +115,30 @@ try {
     if (k.seri.length) seri.push({ judul, pilihan: k.seri.map((s) => `${s.nama} (${s.cocok.join(", ")})`).join(" vs ") });
     if ((k.peminatan ?? "").toLowerCase() !== (labelRepo ?? "").toLowerCase()) berubahDariRepo.push({ judul, dari: labelRepo, ke: k.peminatan });
 
+    const isi = {
+      peminatan: k.peminatan,
+      status: b.status?.replace(/\s+/g, " ").trim().slice(0, 50) || null,
+      nama: b.nama?.replace(/\s+/g, " ").trim().slice(0, 100) || null,
+      nomorBp: b.nomor_bp?.trim().slice(0, 20) || null,
+      tahun: bacaTahun(b.tahun),
+    };
+    perStatus.set(isi.status ?? "(tanpa status)", (perStatus.get(isi.status ?? "(tanpa status)") ?? 0) + 1);
+
     const ada = sudahAda.get(kunci);
     if (!ada) {
-      baru.push({
-        judul,
-        peminatan: k.peminatan,
-        status: b.status?.trim().slice(0, 50) || null,
-        nama: b.nama?.trim().slice(0, 100) || null,
-        nomorBp: b.nomor_bp?.trim().slice(0, 20) || null,
-        tahun: bacaTahun(b.tahun),
-      });
-    } else if (k.peminatan && k.peminatan !== ada.peminatan) {
-      ubah.push({ id: ada.id, judul, dari: ada.peminatan, ke: k.peminatan });
+      baru.push({ judul, ...isi });
+    } else {
+      // Judul yang sudah ada disamakan dengan CSV: hanya kolom yang terisi di CSV dan nilainya berbeda.
+      const data: Partial<Omit<Lama, "id">> = {};
+      const ringkas: string[] = [];
+      for (const kolom of ["peminatan", "status", "nama", "nomorBp", "tahun"] as const) {
+        const nilai = isi[kolom];
+        if (nilai !== null && nilai !== ada[kolom]) {
+          (data as Record<string, unknown>)[kolom] = nilai;
+          ringkas.push(`${kolom}: ${ada[kolom] ?? "-"} -> ${nilai}`);
+        }
+      }
+      if (ringkas.length) ubah.push({ id: ada.id, judul, data, ringkas });
     }
   }
 
@@ -133,6 +149,9 @@ try {
     if (n) console.log(`  ${p.padEnd(26)} ${n}`);
   }
   for (const [p, n] of perPeminatan) if (!peminatan.some((x) => x.nama === p) && p !== "(tanpa peminatan)") console.log(`  ${p.padEnd(26)} ${n} (label repository)`);
+
+  console.log("Status:");
+  for (const [st, n] of perStatus) console.log(`  ${st.padEnd(26)} ${n}`);
 
   console.log(`\nBerbeda dari label repository: ${berubahDariRepo.length} judul`);
   for (const x of berubahDariRepo) console.log(`  - [${x.dari ?? "-"} -> ${x.ke ?? "-"}] ${x.judul}`);
@@ -146,8 +165,8 @@ try {
   }
 
   if (prisma) {
-    console.log(`\nAkan ditambahkan: ${baru.length} judul baru. Sudah ada: ${dilihat.size - baru.length} judul, ${ubah.length} di antaranya peminatannya diperbarui.`);
-    for (const x of ubah) console.log(`  ~ [${x.dari ?? "-"} -> ${x.ke}] ${x.judul}`);
+    console.log(`\nAkan ditambahkan: ${baru.length} judul baru. Sudah ada: ${dilihat.size - baru.length} judul, ${ubah.length} di antaranya diperbarui.`);
+    for (const x of ubah) console.log(`  ~ ${x.judul}\n      ${x.ringkas.join("; ")}`);
   }
 
   if (!prisma) {
@@ -159,9 +178,9 @@ try {
   } else {
     await prisma.$transaction(async (tx) => {
       if (baru.length) await tx.judulTerdahulu.createMany({ data: baru });
-      for (const x of ubah) await tx.judulTerdahulu.update({ where: { id: x.id }, data: { peminatan: x.ke } });
+      for (const x of ubah) await tx.judulTerdahulu.update({ where: { id: x.id }, data: x.data });
     });
-    console.log(`\nTersimpan: ${baru.length} judul baru, ${ubah.length} peminatan diperbarui.`);
+    console.log(`\nTersimpan: ${baru.length} judul baru, ${ubah.length} judul lama diperbarui.`);
 
     // Judul terdahulu memengaruhi fakta duplikasi, jadi rekomendasi judul aktif dihitung ulang.
     const { jalankanInferensiBanyak } = await import("../src/server/pakar/index");

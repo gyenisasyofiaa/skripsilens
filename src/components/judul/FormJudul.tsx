@@ -66,7 +66,9 @@ export default function FormJudul({ peminatan, awal }: FormJudulProps) {
           <select name="status" defaultValue={v?.status ?? awal?.status ?? "Dalam Proses"} className={kelasInput}>
             <option value="">Tidak diisi</option>
             <option>Dalam Proses</option>
-            <option>Selesai</option>
+            <option>Sudah Wisuda</option>
+            {/* Nilai lama di luar dua pilihan di atas (misal "Selesai") tetap bisa dipertahankan. */}
+            {awal?.status && !["Dalam Proses", "Sudah Wisuda"].includes(awal.status) && <option>{awal.status}</option>}
           </select>
         </label>
         <label className="flex flex-col gap-1.5">
