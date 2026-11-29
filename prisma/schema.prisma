@@ -236,7 +236,7 @@ model JudulTerdahulu {
   id         String   @id @default(uuid())
   judul      String
   peminatan  String?
-  /// Status di repository prodi, misal "Dalam Proses" atau "Selesai".
+  /// Status di repository prodi, misal "Dalam Proses" atau "Sudah Wisuda".
   status     String?
   nama       String?
   nomorBp    String?
