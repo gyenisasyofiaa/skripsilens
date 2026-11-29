@@ -241,6 +241,11 @@ model JudulTerdahulu {
   nama       String?
   nomorBp    String?
   tahun      Int?
+  /// Teks Bab 1 skripsi terdahulu (hasil ekstraksi PDF), pembanding kemiripan isi proposal baru.
+  teksBab1   String?
+  /// Nama berkas PDF Bab 1 yang diunggah (berkasnya sendiri tidak disimpan, hanya teksnya).
+  namaFileBab1 String?
+  bab1DiunggahPada DateTime?
   dibuatPada DateTime @default(now())
 
   @@map("judul_terdahulu")

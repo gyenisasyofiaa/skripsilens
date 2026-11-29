@@ -117,3 +117,17 @@ export async function hapusSemuaJudulTerdahulu(): Promise<StateForm> {
   refresh();
   return { status: "berhasil", pesan: `${count} judul dihapus.` };
 }
+
+export async function hapusBab1Terdahulu(_s: StateForm, data: FormData): Promise<StateForm> {
+  const akses = await periksaIzin("judul:kelola");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+
+  const hasil = validasiForm(skemaId, data);
+  if (!hasil.ok) return { status: "gagal", pesan: "Data tidak valid." };
+  await prisma.judulTerdahulu.updateMany({
+    where: { id: hasil.data.id },
+    data: { teksBab1: null, namaFileBab1: null, bab1DiunggahPada: null },
+  });
+  refresh();
+  return { status: "berhasil", pesan: "Bab 1 dihapus." };
+}
