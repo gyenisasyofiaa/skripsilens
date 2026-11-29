@@ -10,7 +10,8 @@
     "db:seed": "tsx prisma/seed.ts && npm run pakar:jalankan",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "pakar:jalankan": "tsx --conditions=react-server scripts/inferensi-semua.mts",
-    "peminatan:tambah": "tsx --conditions=react-server scripts/tambah-peminatan.mts"
+    "peminatan:tambah": "tsx --conditions=react-server scripts/tambah-peminatan.mts",
+    "judul:impor": "tsx --conditions=react-server scripts/impor-judul-terdahulu.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
