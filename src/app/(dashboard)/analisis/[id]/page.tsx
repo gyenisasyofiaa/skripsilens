@@ -13,6 +13,7 @@ import MuatUlangOtomatis from "@/components/analisis/MuatUlangOtomatis";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import type { CakupanDokumen, StatusAnalisis } from "@/generated/prisma/enums";
 import { LABEL_BAGIAN, URUTAN_BAGIAN } from "@/lib/kriteria";
+import KemiripanIsi from "@/components/analisis/KemiripanIsi";
 import RiwayatSerupa from "@/components/analisis/RiwayatSerupa";
 import {
   LABEL_KOMPONEN,
@@ -28,6 +29,7 @@ import { keAmbangDuplikasi } from "@/lib/pakar/fakta";
 import { ambilParameterAktif } from "@/server/pakar/fakta";
 import { ambilJejakInferensi, type JejakInferensi } from "@/server/pakar/rekomendasi";
 import { ambilPeminatanAktif, hitungChecklistSyarat, type ChecklistSyarat as DataChecklist } from "@/server/syarat";
+import { hitungKemiripanIsi } from "@/server/syarat/isi";
 import { ambilJudulPembanding } from "@/server/syarat/judul";
 import type { StatusKeputusan } from "@/types/analisis";
 
@@ -497,6 +499,10 @@ function KartuRiwayat({ duplikasi, jumlahRepository, jumlahPengajuanLain }: { du
   );
 }
 
+async function KartuKemiripanIsi({ id }: { id: string }) {
+  return <KemiripanIsi data={await hitungKemiripanIsi(id)} />;
+}
+
 function KartuRubrikProdi({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan: PeminatanAcuan[]; duplikasi: HasilDuplikasi[] }) {
   const latarBelakang = p.bagianDokumen.find((b) => b.kode === "LATAR_BELAKANG")?.isi ?? null;
   const formula = cekFormulaJudul(p.judul, peminatan);
@@ -684,6 +690,9 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
             jumlahRepository={jumlahRepository}
             jumlahPengajuanLain={pembanding.length - jumlahRepository}
           />
+          <Suspense fallback={<div className="h-40 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />}>
+            <KartuKemiripanIsi id={id} />
+          </Suspense>
           <KartuRubrikProdi p={p} peminatan={peminatan} duplikasi={duplikasi} />
           <SkorKriteria p={p} />
         </div>

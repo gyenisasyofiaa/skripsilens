@@ -15,7 +15,7 @@ export const URUTAN_JUDUL = {
   "tahun-lama": { label: "Tahun terlama", orderBy: [{ tahun: { sort: "asc", nulls: "last" } }, { judul: "asc" }] },
 } satisfies Record<string, { label: string; orderBy: Prisma.JudulTerdahuluOrderByWithRelationInput[] }>;
 
-export const KUNCI_FILTER_JUDUL = ["cari", "peminatan", "status", "urut"];
+export const KUNCI_FILTER_JUDUL = ["cari", "peminatan", "status", "bab1", "urut"];
 
 function whereJudul(p: ParamDaftar): Prisma.JudulTerdahuluWhereInput {
   const cari = p.cari?.trim();
@@ -23,6 +23,8 @@ function whereJudul(p: ParamDaftar): Prisma.JudulTerdahuluWhereInput {
     ...(cari && { judul: { contains: cari, mode: "insensitive" } }),
     ...(p.peminatan && { peminatan: p.peminatan === TANPA_PEMINATAN ? null : p.peminatan }),
     ...(p.status && { status: p.status }),
+    ...(p.bab1 === "ada" && { teksBab1: { not: null } }),
+    ...(p.bab1 === "belum" && { teksBab1: null }),
   };
 }
 
@@ -31,7 +33,7 @@ export async function ambilDaftarJudul(p: ParamDaftar, { semua = false } = {}) {
   const urut = pilihDari(p.urut, Object.keys(URUTAN_JUDUL) as (keyof typeof URUTAN_JUDUL)[], "terbaru");
   const { halaman, per, lewati } = bacaHalaman(p);
 
-  const [total, daftar, perPeminatan, perStatus] = await Promise.all([
+  const [total, daftar, perPeminatan, perStatus, jumlahBab1] = await Promise.all([
     prisma.judulTerdahulu.count({ where }),
     prisma.judulTerdahulu.findMany({
       where,
@@ -39,10 +41,12 @@ export async function ambilDaftarJudul(p: ParamDaftar, { semua = false } = {}) {
       skip: semua ? 0 : lewati,
       take: semua ? 10000 : (per as number),
       // Nama dan Nomor BP sengaja tidak diambil: halaman ini hanya untuk cek kebaruan judul.
-      select: { id: true, judul: true, peminatan: true, status: true, tahun: true },
+      // Teks Bab 1 tidak diambil (besar); nama berkasnya cukup untuk menandai judul yang sudah punya Bab 1.
+      select: { id: true, judul: true, peminatan: true, status: true, tahun: true, namaFileBab1: true },
     }),
     prisma.judulTerdahulu.groupBy({ by: ["peminatan"], _count: { _all: true } }),
     prisma.judulTerdahulu.groupBy({ by: ["status"], _count: { _all: true } }),
+    prisma.judulTerdahulu.count({ where: { teksBab1: { not: null } } }),
   ]);
 
   return {
@@ -55,6 +59,7 @@ export async function ambilDaftarJudul(p: ParamDaftar, { semua = false } = {}) {
       .sort((a, b) => (a.nilai === TANPA_PEMINATAN ? 1 : b.nilai === TANPA_PEMINATAN ? -1 : a.label.localeCompare(b.label))),
     status: perStatus.flatMap((g) => (g.status ? [g.status] : [])).sort(),
     jumlahSemua: perPeminatan.reduce((n, g) => n + g._count._all, 0),
+    jumlahBab1,
   };
 }
 

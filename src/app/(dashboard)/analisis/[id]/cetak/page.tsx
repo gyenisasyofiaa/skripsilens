@@ -14,6 +14,7 @@ import { prisma } from "@/server/db/client";
 import { ambilParameterAktif } from "@/server/pakar/fakta";
 import { ambilJejakInferensi } from "@/server/pakar/rekomendasi";
 import { ambilPeminatanAktif, hitungChecklistSyarat } from "@/server/syarat";
+import { hitungKemiripanIsi } from "@/server/syarat/isi";
 import { ambilJudulPembanding } from "@/server/syarat/judul";
 
 export const metadata: Metadata = { title: "Laporan Hasil Penilaian" };
@@ -62,12 +63,13 @@ async function Laporan({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!p) notFound();
 
-  const [checklist, peminatan, pembanding, parameter, akhir] = await Promise.all([
+  const [checklist, peminatan, pembanding, parameter, akhir, isi] = await Promise.all([
     hitungChecklistSyarat(id),
     ambilPeminatanAktif(),
     ambilJudulPembanding(p.ajuanId),
     ambilParameterAktif(),
     ambilJejakInferensi(id),
+    hitungKemiripanIsi(id),
   ]);
   const formula = cekFormulaJudul(p.judul, peminatan);
   const duplikasi = cekDuplikasi(p.judul, pembanding, peminatan, 5, keAmbangDuplikasi(parameter));
@@ -255,6 +257,21 @@ async function Laporan({ params }: { params: Promise<{ id: string }> }) {
               {duplikasi.slice(0, 5).map((d) => (
                 <li key={d.id}>
                   {d.judul} <span className="text-neutral-600">({d.asal}, kemiripan {d.kemiripan}%)</span>
+                </li>
+              ))}
+            </ol>
+          </Bagian>
+        )}
+
+        {isi.hasil.length > 0 && (
+          <Bagian judul="Kemiripan isi Bab 1 (maks. 5)">
+            <ol className="list-decimal pl-5 text-[13px]">
+              {isi.hasil.map((h) => (
+                <li key={h.id}>
+                  {h.judul}{" "}
+                  <span className="text-neutral-600">
+                    ({h.asal}, topik {h.kemiripan}%, kalimat sama {h.tumpangTindih}%)
+                  </span>
                 </li>
               ))}
             </ol>

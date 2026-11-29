@@ -18,7 +18,8 @@ export function pathAbsolut(pathRelatif: string) {
   return path.join(process.cwd(), pathRelatif);
 }
 
-export async function simpanPdf(file: File) {
+/** Periksa ukuran dan tanda PDF, lalu kembalikan isinya tanpa menyimpan ke disk. */
+export async function bacaPdf(file: File) {
   if (file.size === 0) {
     throw new BerkasTidakValidError("File kosong.");
   }
@@ -33,6 +34,11 @@ export async function simpanPdf(file: File) {
     throw new BerkasTidakValidError("File bukan PDF yang valid.");
   }
 
+  return buffer;
+}
+
+export async function simpanPdf(file: File) {
+  const buffer = await bacaPdf(file);
   await mkdir(pathAbsolut(FOLDER_UNGGAHAN), { recursive: true });
 
   const pathFile = `${FOLDER_UNGGAHAN}/${randomUUID()}.pdf`;

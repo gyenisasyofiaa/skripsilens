@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, FileText, FileUp } from "lucide-react";
 import { KotakCari, PilihFilter } from "@/components/daftar/KontrolDaftar";
 import Paginasi from "@/components/daftar/Paginasi";
 import TombolEkspor from "@/components/daftar/TombolEkspor";
 import FormImpor from "@/components/impor/FormImpor";
 import FormJudul from "@/components/judul/FormJudul";
+import UnggahBab1 from "@/components/judul/UnggahBab1";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Dialog from "@/components/ui/Dialog";
 import KeadaanKosong from "@/components/ui/KeadaanKosong";
@@ -15,7 +16,7 @@ import { buatHref, rapikanParam, type ParamDaftar } from "@/lib/daftar";
 import { wajibIzin } from "@/server/auth/sesi";
 import { URUTAN_JUDUL, ambilDaftarJudul } from "@/server/daftar/referensi";
 import { ambilPeminatanAktif } from "@/server/syarat";
-import { hapusJudulTerdahulu, hapusSemuaJudulTerdahulu, imporJudulTerdahulu } from "./actions";
+import { hapusBab1Terdahulu, hapusJudulTerdahulu, hapusSemuaJudulTerdahulu, imporJudulTerdahulu } from "./actions";
 
 export const metadata: Metadata = {
   title: "Judul Terdahulu",
@@ -60,13 +61,13 @@ function ChipPeminatan({ p, nilai, label, jumlah }: { p: ParamDaftar; nilai?: st
 async function DaftarJudul({ searchParams }: { searchParams: SearchParams }) {
   await wajibIzin("judul:kelola");
   const p = rapikanParam(await searchParams);
-  const { daftar, total, halaman, per, peminatan, status, jumlahSemua } = await ambilDaftarJudul(p);
+  const { daftar, total, halaman, per, peminatan, status, jumlahSemua, jumlahBab1 } = await ambilDaftarJudul(p);
   const pilihanPeminatan = await opsiPeminatan(peminatan);
-  const adaFilter = Boolean(p.cari || p.peminatan || p.status);
+  const adaFilter = Boolean(p.cari || p.peminatan || p.status || p.bab1);
 
   return (
     <Kartu
-      judul={`Daftar judul (${jumlahSemua.toLocaleString("id-ID")})`}
+      judul={`Daftar judul (${jumlahSemua.toLocaleString("id-ID")}, ${jumlahBab1.toLocaleString("id-ID")} dengan Bab 1)`}
       aksi={
         <div className="flex flex-wrap items-center gap-3">
           <TombolEkspor jenis="judul-terdahulu" param={p} />
@@ -86,8 +87,16 @@ async function DaftarJudul({ searchParams }: { searchParams: SearchParams }) {
       <div className="flex flex-wrap items-end gap-3">
         <Suspense>
           <KotakCari placeholder="Cari judul, metode, atau objek, misal: k-means" label="Cari judul terdahulu" />
-          <div className="grid w-full grid-cols-2 gap-3 sm:w-auto">
+          <div className="grid w-full grid-cols-3 gap-3 sm:w-auto">
             <PilihFilter nama="status" label="Status" opsi={status.map((s) => ({ nilai: s, label: s }))} />
+            <PilihFilter
+              nama="bab1"
+              label="Bab 1"
+              opsi={[
+                { nilai: "ada", label: "Sudah ada" },
+                { nilai: "belum", label: "Belum ada" },
+              ]}
+            />
             <PilihFilter
               nama="urut"
               label="Urutkan"
@@ -122,8 +131,34 @@ async function DaftarJudul({ searchParams }: { searchParams: SearchParams }) {
                     {j.peminatan ?? "Tanpa peminatan"}
                   </span>
                   {[j.status, j.tahun].filter(Boolean).join(" · ")}
+                  {j.namaFileBab1 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 font-medium text-green-800">
+                      <FileText className="size-3" aria-hidden="true" />
+                      Bab 1
+                    </span>
+                  )}
                 </span>
               </div>
+              <Dialog
+                judul="Bab 1 skripsi terdahulu"
+                label={`${j.namaFileBab1 ? "Ganti" : "Unggah"} Bab 1 ${j.judul}`}
+                ikon={<FileUp className="size-4" aria-hidden="true" />}
+              >
+                <div className="flex flex-col gap-4">
+                  <p className="text-[13px] leading-relaxed font-medium text-neutral-900">{j.judul}</p>
+                  <UnggahBab1 id={j.id} namaFileLama={j.namaFileBab1} />
+                  {j.namaFileBab1 && (
+                    <TombolHapus
+                      aksi={hapusBab1Terdahulu}
+                      data={{ id: j.id }}
+                      tampilan="teks"
+                      label="Hapus Bab 1"
+                      judul="Hapus Bab 1 judul ini?"
+                      pesan="Judulnya tetap ada, hanya teks Bab 1 yang dihapus dan tidak lagi dipakai untuk cek kemiripan isi."
+                    />
+                  )}
+                </div>
+              </Dialog>
               <Dialog judul="Ubah judul terdahulu" label={`Ubah judul ${j.judul}`}>
                 <FormJudul awal={j} peminatan={pilihanPeminatan} />
               </Dialog>
@@ -157,7 +192,8 @@ export default function JudulTerdahuluPage({ searchParams }: PageProps<"/judul-t
         <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">Judul Terdahulu</h1>
         <p className="max-w-3xl text-[15px] leading-relaxed text-neutral-600">
           Daftar judul skripsi yang sudah pernah diteliti di prodi. Setiap pengajuan baru dibandingkan dengan daftar ini
-          dan dengan pengajuan lain di SkripsiLens untuk cek duplikasi.
+          dan dengan pengajuan lain di SkripsiLens untuk cek duplikasi. Judul yang dilengkapi Bab 1 juga dipakai untuk
+          membandingkan isi Bab 1 proposal baru.
         </p>
       </header>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -170,6 +206,9 @@ export default function JudulTerdahuluPage({ searchParams }: PageProps<"/judul-t
             <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-neutral-100" />}>
               <FormSamping />
             </Suspense>
+          </Kartu>
+          <Kartu judul="Unggah Bab 1 sekaligus">
+            <UnggahBab1 />
           </Kartu>
           <Kartu judul="Impor dari CSV">
             <p className="text-[13px] leading-relaxed text-neutral-600">
