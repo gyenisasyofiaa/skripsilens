@@ -15,6 +15,7 @@ import { periksaIzin } from "@/server/auth/sesi";
 import { perbaruiInferensiNanti } from "@/server/pakar/jadwal";
 import { prisma } from "@/server/db/client";
 import { bacaBerkasCsv } from "@/server/impor/berkas";
+import { SinkronGagalError, rencanakanSinkron, terapkanSinkron } from "@/server/judul/sinkron";
 import type { StateImpor } from "@/types/impor";
 
 async function judulYangSudahAda(kecuali?: string) {
@@ -130,4 +131,67 @@ export async function hapusBab1Terdahulu(_s: StateForm, data: FormData): Promise
   });
   refresh();
   return { status: "berhasil", pesan: "Bab 1 dihapus." };
+}
+
+export type StateSinkron = {
+  status: "awal" | "berhasil" | "gagal";
+  pesan?: string;
+  /** Diisi saat memeriksa (belum menyimpan). */
+  pratinjau?: {
+    total: number;
+    baru: number;
+    ubah: number;
+    tetap: number;
+    perPeminatan: [string, number][];
+    perStatus: [string, number][];
+    contohBaru: string[];
+    contohUbah: { judul: string; ringkas: string[] }[];
+  };
+};
+
+/** Langkah 1: ambil repository prodi dan tampilkan apa yang akan berubah, tanpa menyimpan. */
+export async function periksaSinkron(): Promise<StateSinkron> {
+  const akses = await periksaIzin("judul:kelola");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+  try {
+    const r = await rencanakanSinkron();
+    const urut = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]);
+    return {
+      status: "berhasil",
+      pratinjau: {
+        total: r.total,
+        baru: r.baru.length,
+        ubah: r.ubah.length,
+        tetap: r.tetap,
+        perPeminatan: urut(r.perPeminatan),
+        perStatus: urut(r.perStatus),
+        contohBaru: r.baru.slice(0, 10).map((b) => b.judul),
+        contohUbah: r.ubah.slice(0, 10).map((u) => ({ judul: u.judul, ringkas: u.ringkas })),
+      },
+    };
+  } catch (error) {
+    if (error instanceof SinkronGagalError) return { status: "gagal", pesan: error.message };
+    throw error;
+  }
+}
+
+/** Langkah 2: ambil ulang (supaya data terbaru) lalu simpan. Tidak ada judul yang dihapus. */
+export async function terapkanSinkronRepository(): Promise<StateSinkron> {
+  const akses = await periksaIzin("judul:kelola");
+  if (!akses.ok) return { status: "gagal", pesan: akses.pesan };
+  try {
+    const { ditambah, diperbarui } = await terapkanSinkron(await rencanakanSinkron());
+    if (ditambah + diperbarui > 0) perbaruiInferensiNanti();
+    refresh();
+    return {
+      status: "berhasil",
+      pesan:
+        ditambah + diperbarui > 0
+          ? `${ditambah} judul baru ditambahkan, ${diperbarui} judul diperbarui.`
+          : "Sudah sama dengan repository, tidak ada perubahan.",
+    };
+  } catch (error) {
+    if (error instanceof SinkronGagalError) return { status: "gagal", pesan: error.message };
+    throw error;
+  }
 }
