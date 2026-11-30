@@ -1,14 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
 import { periksaIzin } from "@/server/auth/sesi";
 import { jalankanInferensi, jalankanInferensiBanyak } from "@/server/pakar";
 import { prisma } from "@/server/db/client";
 import { perbaruiStatusAjuan } from "@/server/ajuan";
 import { hitungChecklistSyarat } from "@/server/syarat";
-import { setPesanKilat } from "@/server/pesan-kilat";
 import { LABEL_KEPUTUSAN } from "@/lib/label";
 
 const JENIS_KEPUTUSAN: JenisKeputusan[] = ["DISETUJUI", "REVISI", "DITOLAK"];
@@ -106,12 +104,12 @@ export async function simpanKeputusan(
     return { status: "gagal", pesan: "Keputusan gagal disimpan. Coba lagi.", nilai };
   }
 
-  // Tampilkan konfirmasi di halaman berikutnya, lalu kembali ke Daftar Pengajuan.
-  // redirect() harus di luar try/catch karena bekerja dengan melempar error khusus.
-  await setPesanKilat(
-    `Keputusan "${LABEL_KEPUTUSAN[jenis].label}" untuk Judul ${judulDiputuskan.urutan} (${judulDiputuskan.namaMahasiswa}) tersimpan.`,
-  );
-  redirect("/pengajuan");
+  // Formulir menampilkan konfirmasi di tengah layar lalu kembali ke Beranda.
+  refresh();
+  return {
+    status: "berhasil",
+    pesan: `Keputusan "${LABEL_KEPUTUSAN[jenis].label}" untuk Judul ${judulDiputuskan.urutan} (${judulDiputuskan.namaMahasiswa}) tersimpan.`,
+  };
 }
 
 export async function simpanKoreksiSyarat(pengajuanId: string, data: FormData) {

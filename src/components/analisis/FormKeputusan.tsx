@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { useActionState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { CircleCheck, LoaderCircle } from "lucide-react";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
 import { simpanKeputusan, type StateKeputusan } from "@/app/(dashboard)/analisis/[id]/actions";
 import { useToastHasil } from "@/components/ui/Toast";
@@ -28,6 +29,8 @@ const PILIHAN: { nilai: JenisKeputusan; label: string; deskripsi: string; kelasA
 ];
 
 const STATE_AWAL: StateKeputusan = { status: "awal" };
+/** Lama konfirmasi tampil sebelum otomatis kembali ke Beranda. */
+const JEDA_KEMBALI_MS = 2000;
 
 type FormKeputusanProps = {
   pengajuanId: string;
@@ -39,7 +42,18 @@ type FormKeputusanProps = {
 
 export default function FormKeputusan({ pengajuanId, keputusan, catatan, alasanTidakBisaSetuju }: FormKeputusanProps) {
   const [state, aksi, menyimpan] = useActionState(simpanKeputusan.bind(null, pengajuanId), STATE_AWAL);
-  useToastHasil(state);
+  const berhasil = state.status === "berhasil";
+  // Keberhasilan ditampilkan di dialog tengah layar, jadi toast hanya untuk kegagalan.
+  useToastHasil(berhasil ? STATE_AWAL : state);
+  const router = useRouter();
+  const refKonfirmasi = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (!berhasil) return;
+    refKonfirmasi.current?.showModal();
+    const timer = setTimeout(() => router.push("/"), JEDA_KEMBALI_MS);
+    return () => clearTimeout(timer);
+  }, [berhasil, state, router]);
   const keputusanTerpilih = state.nilai?.keputusan ?? keputusan;
   const catatanTerisi = state.nilai?.catatan ?? catatan ?? "";
 
@@ -111,9 +125,32 @@ export default function FormKeputusan({ pengajuanId, keputusan, catatan, alasanT
         </p>
       )}
 
+      <dialog
+        ref={refKonfirmasi}
+        aria-labelledby="konfirmasi-keputusan"
+        onCancel={(e) => {
+          e.preventDefault();
+          router.push("/");
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-neutral-200 bg-white p-6 text-center shadow-xl backdrop:bg-neutral-900/30 backdrop:backdrop-blur-sm"
+      >
+        <CircleCheck className="mx-auto size-10 text-green-600" aria-hidden="true" />
+        <p id="konfirmasi-keputusan" role="status" className="mt-3 text-[15px] font-semibold text-neutral-900">
+          {state.pesan}
+        </p>
+        <p className="mt-1 text-sm text-neutral-600">Kembali ke Beranda...</p>
+        <button
+          type="button"
+          onClick={() => router.push("/")}
+          className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
+        >
+          Ke Beranda sekarang
+        </button>
+      </dialog>
+
       <button
         type="submit"
-        disabled={menyimpan}
+        disabled={menyimpan || berhasil}
         className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-70"
       >
         {menyimpan && <LoaderCircle className="size-[18px] animate-spin" aria-hidden="true" />}
