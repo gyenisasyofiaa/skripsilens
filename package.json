@@ -12,7 +12,8 @@
     "pakar:jalankan": "tsx --conditions=react-server scripts/inferensi-semua.mts",
     "peminatan:tambah": "tsx --conditions=react-server scripts/tambah-peminatan.mts",
     "judul:impor": "tsx --conditions=react-server scripts/impor-judul-terdahulu.mts",
-    "judul:sinkron": "tsx --conditions=react-server scripts/sinkron-repository.mts"
+    "judul:sinkron": "tsx --conditions=react-server scripts/sinkron-repository.mts",
+    "akademik:dari-repository": "tsx --conditions=react-server scripts/akademik-dari-repository.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

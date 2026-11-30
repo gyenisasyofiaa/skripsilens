@@ -37,6 +37,22 @@ Password awal bisa diganti lewat variabel `SEED_PASSWORD` di `.env.local` sebelu
   Contoh **Rafi Pratama**: pengajuan ke-1 berisi 3 judul yang semuanya ditolak, lalu pengajuan ke-2 berisi 3 judul baru
   (2 ditolak, 1 disetujui, sehingga pengajuan terkunci).
 
+## Data akademik sementara (dummy) dari repository prodi
+
+Selama file data akademik asli dari bagian akademik belum ada, checklist syarat bisa diuji dengan data sementara:
+
+```bash
+npm run judul:sinkron -- --terapkan          # ambil judul, nama, dan NO BP dari repository prodi
+npm run akademik:dari-repository             # tulis data-akademik-sementara.csv (database tidak diubah)
+npm run akademik:dari-repository -- --terapkan   # sekaligus tambahkan ke periode aktif
+```
+
+- Nama dan NO BP asli dari mahasiswa berstatus **Dalam Proses** (`--semua` untuk semua status).
+- SKS total, SKS peminatan, KP, KRS, dan mata kuliah lulus adalah **nilai karangan** mengikuti syarat periode aktif:
+  sekitar 80% lolos, sisanya sengaja gagal di satu butir (atur dengan `--gagal 30`). Nilainya sama setiap kali dijalankan.
+- `--terapkan` hanya menambah NO BP yang belum ada; data yang sudah ada dan koreksi manual Kaprodi tidak diubah.
+  Saat data asli tersedia, impor lewat menu **Data Akademik**: impor di sana mengganti seluruh data periode itu.
+
 Fitur keamanan dan fitur standar dijelaskan di [docs/keamanan-dan-fitur-standar.md](docs/keamanan-dan-fitur-standar.md).
 
 ---

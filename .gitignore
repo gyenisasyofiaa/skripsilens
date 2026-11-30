@@ -46,3 +46,5 @@ next-env.d.ts
 
 # client Prisma hasil generate
 /src/generated/prisma
+# Data akademik sementara (dummy) hasil npm run akademik:dari-repository
+data-akademik-sementara*.csv
