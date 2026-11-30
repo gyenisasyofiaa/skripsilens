@@ -1,5 +1,5 @@
 import "server-only";
-import { bacaJsonDataTables, bacaTabelHtml, cariAjaxDataTables, type BarisRepository } from "@/lib/repository-prodi";
+import { bacaJsonDataTables, bacaTabelHtml, cariAjaxDataTables, dekodeHalaman, type BarisRepository } from "@/lib/repository-prodi";
 import { susunRencanaSinkron, type RencanaSinkron } from "@/lib/sinkron-judul";
 import { prisma } from "@/server/db/client";
 import { ambilPeminatanAktif } from "@/server/syarat";
@@ -24,7 +24,7 @@ async function ambilTeks(url: string, init?: RequestInit) {
     throw new SinkronGagalError(`Repository tidak bisa dihubungi (${url}). Periksa koneksi internet server.`);
   }
   if (!res.ok) throw new SinkronGagalError(`Repository membalas status ${res.status}.`);
-  return res.text();
+  return dekodeHalaman(new Uint8Array(await res.arrayBuffer()));
 }
 
 /** Ambil semua baris judul dari repository prodi (HTML, atau ajax DataTables bila tabelnya diisi lewat ajax). */
@@ -61,7 +61,7 @@ export async function rencanakanSinkron(url = URL_REPOSITORY): Promise<RencanaSi
     }),
     ambilPeminatanAktif(),
   ]);
-  return susunRencanaSinkron(masuk, lama, peminatan.map((p) => p.nama));
+  return susunRencanaSinkron(masuk, lama, peminatan);
 }
 
 /** Simpan rencana: tambah judul baru, perbarui yang berubah. Tidak menghapus apa pun. */

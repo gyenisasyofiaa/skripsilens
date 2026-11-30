@@ -19,19 +19,62 @@ export type BarisRepository = {
 
 const ENTITAS: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
+function uraiEntitas(teks: string) {
+  return teks.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (asli, kode: string) => {
+    if (kode[0] === "#") {
+      const n = kode[1] === "x" || kode[1] === "X" ? parseInt(kode.slice(2), 16) : parseInt(kode.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : asli;
+    }
+    return ENTITAS[kode.toLowerCase()] ?? asli;
+  });
+}
+
 export function teksSel(html: string) {
-  return html
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (asli, kode: string) => {
-      if (kode[0] === "#") {
-        const n = kode[1] === "x" || kode[1] === "X" ? parseInt(kode.slice(2), 16) : parseInt(kode.slice(1), 10);
-        return Number.isFinite(n) ? String.fromCodePoint(n) : asli;
-      }
-      return ENTITAS[kode.toLowerCase()] ?? asli;
-    })
+  // Diurai dua kali: sebagian judul di repository tersimpan ter-escape ganda ("&amp;amp;").
+  return uraiEntitas(uraiEntitas(html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " ")))
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// Byte 0x80–0x9F Windows-1252 yang berbeda dari Latin-1.
+const CP1252: Record<number, string> = {
+  0x80: "€", 0x82: "‚", 0x83: "ƒ", 0x84: "„", 0x85: "…", 0x86: "†", 0x87: "‡", 0x88: "ˆ", 0x89: "‰", 0x8a: "Š",
+  0x8b: "‹", 0x8c: "Œ", 0x8e: "Ž", 0x91: "‘", 0x92: "’", 0x93: "“", 0x94: "”", 0x95: "•", 0x96: "–", 0x97: "—",
+  0x98: "˜", 0x99: "™", 0x9a: "š", 0x9b: "›", 0x9c: "œ", 0x9e: "ž", 0x9f: "Ÿ",
+};
+
+/**
+ * Ubah byte halaman menjadi teks. Halaman repository bercampur: sebagian besar UTF-8, tetapi ada judul
+ * lama yang tersimpan sebagai Windows-1252 (misal "NAÏVE" menjadi "NA�VE" bila dibaca sebagai UTF-8).
+ * Urutan byte UTF-8 yang sah dibaca sebagai UTF-8; byte lain dibaca sebagai Windows-1252.
+ */
+export function dekodeHalaman(byte: Uint8Array) {
+  let hasil = "";
+  let i = 0;
+  while (i < byte.length) {
+    const b = byte[i];
+    if (b < 0x80) {
+      hasil += String.fromCharCode(b);
+      i += 1;
+      continue;
+    }
+    const panjang = b >= 0xf0 && b <= 0xf4 ? 4 : b >= 0xe0 ? 3 : b >= 0xc2 && b <= 0xdf ? 2 : 0;
+    let sah = panjang > 0 && b < 0xf5 && i + panjang <= byte.length;
+    for (let j = 1; sah && j < panjang; j++) sah = (byte[i + j] & 0xc0) === 0x80;
+    if (sah) {
+      const potong = new TextDecoder("utf-8", { fatal: true });
+      try {
+        hasil += potong.decode(byte.subarray(i, i + panjang));
+        i += panjang;
+        continue;
+      } catch {
+        // Urutan terlihat sah tetapi bukan UTF-8 (misal overlong): jatuh ke Windows-1252.
+      }
+    }
+    hasil += CP1252[b] ?? String.fromCharCode(b);
+    i += 1;
+  }
+  return hasil;
 }
 
 type Kolom = { judul: number; peminatan: number; status: number; nama: number; nomorBp: number; wisuda: number; no: number };

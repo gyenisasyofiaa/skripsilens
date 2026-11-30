@@ -23,6 +23,7 @@ try {
   const r = await rencanakanSinkron();
 
   console.log(`Judul di repository: ${r.total}`);
+  if (r.dariKataKunci) console.log(`(${r.dariKataKunci} judul tanpa label peminatan diberi peminatan dari kata kunci)`);
   console.log("Per peminatan:");
   for (const [n, j] of Object.entries(r.perPeminatan)) console.log(`  ${n.padEnd(26)} ${j}`);
   console.log("Per status:");

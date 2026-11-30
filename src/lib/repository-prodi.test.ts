@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bacaJsonDataTables, bacaTabelHtml, cariAjaxDataTables } from "./repository-prodi";
+import { bacaJsonDataTables, bacaTabelHtml, cariAjaxDataTables, dekodeHalaman, teksSel } from "./repository-prodi";
+import { PEMINATAN_DEFAULT } from "./peminatan-default";
 import { susunRencanaSinkron } from "./sinkron-judul";
 
 const html = readFileSync(new URL("./__fixtures__/repository-prodi.html", import.meta.url), "utf-8");
@@ -53,7 +54,7 @@ test("rencana sinkron: tambah yang baru, perbarui yang berubah, tidak menghapus"
     { id: "a", judul: "Klasifikasi Jurusan Siswa SMK Negeri 2 Padang menggunakan Algoritma Random Forest", peminatan: "Data Sains", status: "Dalam Proses", nama: null, nomorBp: null, tahun: null },
     { id: "z", judul: "Judul lama yang tidak ada lagi di repository prodi", peminatan: "Sistem Cerdas", status: null, nama: null, nomorBp: null, tahun: null },
   ];
-  const r = susunRencanaSinkron(baris, lama, ["Sistem Cerdas", "Data Sains", "Technopreneur"]);
+  const r = susunRencanaSinkron(baris, lama, PEMINATAN_DEFAULT);
   assert.equal(r.total, 3);
   assert.equal(r.baru.length, 2);
   assert.equal(r.ubah.length, 1);
@@ -61,4 +62,34 @@ test("rencana sinkron: tambah yang baru, perbarui yang berubah, tidak menghapus"
   assert.deepEqual(r.ubah[0].data, { status: "Sudah Wisuda", nama: "YOHANDA RIYAL", nomorBp: "22101152630312", tahun: 2026 });
   assert.deepEqual(r.perStatus, { "Dalam Proses": 2, "Sudah Wisuda": 1 });
   assert.equal(r.perPeminatan.Technopreneur, 1);
+});
+
+test("halaman campuran UTF-8 dan Windows-1252 terbaca benar", () => {
+  const byte = new Uint8Array([...Buffer.from("NA"), 0xcf, ...Buffer.from("VE BAYES · "), ...Buffer.from("CAFÉ", "utf-8")]);
+  assert.equal(dekodeHalaman(byte), "NAÏVE BAYES · CAFÉ");
+});
+
+test("entitas yang ter-escape ganda diurai", () => {
+  assert.equal(teksSel("<td>CV. HDD CAKE &amp;amp;SNACK</td>"), "CV. HDD CAKE &SNACK");
+});
+
+test("judul tanpa label diberi peminatan dari kata kunci; judul rusak diperbaiki tanpa dobel", () => {
+  const masuk = [
+    { judul: "KLASIFIKASI DOKUMEN TEKS MENGGUNAKAN ALGORITMA NAÏVE BAYES DENGAN BAHASA PEMROGRAMAN JAVA", peminatan: null, status: "Sudah Wisuda", nama: null, nomorBp: null, tahun: null },
+    { judul: "ANALISA DAN PERANCANGAN E-CRM PADA CV. HDD CAKE &SNACK", peminatan: null, status: "Sudah Wisuda", nama: null, nomorBp: null, tahun: null },
+    { judul: "SISTEM PAKAR SKIN CARE BERBASIS WEB DENGAN FORWARD CHAINING", peminatan: null, status: "Sudah Wisuda", nama: null, nomorBp: null, tahun: null },
+  ];
+  const lama = [
+    { id: "x", judul: "KLASIFIKASI DOKUMEN TEKS MENGGUNAKAN ALGORITMA NA\uFFFDVE BAYES DENGAN BAHASA PEMROGRAMAN JAVA", peminatan: null, status: "Sudah Wisuda", nama: null, nomorBp: null, tahun: null },
+    { id: "y", judul: "ANALISA DAN PERANCANGAN E-CRM PADA CV. HDD CAKE &amp;SNACK", peminatan: "Technopreneur", status: "Sudah Wisuda", nama: null, nomorBp: null, tahun: null },
+  ];
+  const r = susunRencanaSinkron(masuk, lama, PEMINATAN_DEFAULT);
+  assert.equal(r.baru.length, 1);
+  assert.equal(r.baru[0].peminatan, "Sistem Cerdas");
+  const x = r.ubah.find((u) => u.id === "x");
+  assert.equal(x?.data.judul, masuk[0].judul);
+  assert.equal(x?.data.peminatan, "Data Sains");
+  const y = r.ubah.find((u) => u.id === "y");
+  // Peminatan yang sudah diisi tidak ditimpa hasil kata kunci.
+  assert.deepEqual(y?.data, { judul: masuk[1].judul });
 });

@@ -49,6 +49,11 @@ export default function SinkronRepository({ url }: { url: string }) {
             Di repository: <strong>{p.total.toLocaleString("id-ID")} judul</strong>. Akan ditambahkan{" "}
             <strong>{p.baru}</strong>, diperbarui <strong>{p.ubah}</strong>, sudah sama {p.tetap}.
           </p>
+          {p.dariKataKunci > 0 && (
+            <p className="text-xs text-neutral-600">
+              {p.dariKataKunci} judul tidak berlabel peminatan di repository, jadi peminatannya ditentukan dari kata kunci.
+            </p>
+          )}
           <p className="text-xs text-neutral-600">
             {p.perPeminatan.map(([n, j]) => `${n} ${j}`).join(" · ")}
             <br />

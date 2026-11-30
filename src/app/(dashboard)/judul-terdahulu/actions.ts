@@ -142,6 +142,7 @@ export type StateSinkron = {
     baru: number;
     ubah: number;
     tetap: number;
+    dariKataKunci: number;
     perPeminatan: [string, number][];
     perStatus: [string, number][];
     contohBaru: string[];
@@ -163,6 +164,7 @@ export async function periksaSinkron(): Promise<StateSinkron> {
         baru: r.baru.length,
         ubah: r.ubah.length,
         tetap: r.tetap,
+        dariKataKunci: r.dariKataKunci,
         perPeminatan: urut(r.perPeminatan),
         perStatus: urut(r.perStatus),
         contohBaru: r.baru.slice(0, 10).map((b) => b.judul),
