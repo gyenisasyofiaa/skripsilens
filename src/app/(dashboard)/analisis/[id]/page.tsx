@@ -2,8 +2,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, CircleDashed, CircleX, FileText, History, Printer, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleCheck, CircleDashed, CircleX, FileText, History, Printer, TriangleAlert } from "lucide-react";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import KartuLipat, { type NadaRingkasan } from "@/components/ui/KartuLipat";
 import { punyaIzin } from "@/lib/izin";
 import { wajibIzin } from "@/server/auth/sesi";
 import ChecklistSyarat from "@/components/analisis/ChecklistSyarat";
@@ -12,9 +13,9 @@ import JejakPenalaran from "@/components/analisis/JejakPenalaran";
 import MuatUlangOtomatis from "@/components/analisis/MuatUlangOtomatis";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import type { CakupanDokumen, StatusAnalisis } from "@/generated/prisma/enums";
-import { LABEL_BAGIAN, URUTAN_BAGIAN } from "@/lib/kriteria";
+import { KRITERIA, LABEL_BAGIAN, URUTAN_BAGIAN, labelKebutuhan } from "@/lib/kriteria";
 import KemiripanIsi from "@/components/analisis/KemiripanIsi";
-import RiwayatSerupa from "@/components/analisis/RiwayatSerupa";
+import RiwayatSerupa, { ringkasDuplikasi } from "@/components/analisis/RiwayatSerupa";
 import {
   LABEL_KOMPONEN,
   cekDuplikasi,
@@ -83,6 +84,13 @@ function warnaSkor(skor: number) {
   if (skor >= 75) return "bg-green-600";
   if (skor >= 50) return "bg-amber-500";
   return "bg-red-600";
+}
+
+/** Status satu subbab, ambangnya sama dengan warna batang skor. */
+function statusSkor(skor: number) {
+  if (skor >= 75) return { label: "Sesuai", className: "bg-green-100 text-green-800" };
+  if (skor >= 50) return { label: "Cukup", className: "bg-amber-100 text-amber-800" };
+  return { label: "Kurang", className: "bg-red-100 text-red-800" };
 }
 
 async function ambilPengajuan(id: string) {
@@ -310,29 +318,25 @@ function HasilRingkas({
   );
 }
 
-function CakupanDanBagian({ p }: { p: Pengajuan }) {
+function TeksBagian({ p }: { p: Pengajuan }) {
   const isiPerKode = new Map(p.bagianDokumen.map((b) => [b.kode, b.isi]));
-  const cakupan = p.cakupan ? CAKUPAN[p.cakupan] : null;
+  const terdeteksi = URUTAN_BAGIAN.filter((kode) => isiPerKode.has(kode)).length;
 
   return (
-    <Kartu judul="Cakupan dokumen">
-      {cakupan ? (
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-semibold text-neutral-900">{cakupan.label}</span>
-          <p className="text-[13px] leading-relaxed text-neutral-600">{cakupan.deskripsi}</p>
-        </div>
-      ) : (
-        <p className="rounded-lg bg-red-50 px-3 py-2.5 text-[13px] leading-relaxed text-red-800">
-          Bagian Latar Belakang tidak ditemukan, sehingga pengajuan otomatis ditolak.
-        </p>
-      )}
-
-      <ul className="flex flex-col divide-y divide-neutral-100 border-t border-neutral-100">
+    <details className="group/teks border-t border-neutral-100 pt-3">
+      <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-[13px] font-medium text-neutral-800 [&::-webkit-details-marker]:hidden">
+        <FileText className="size-4 shrink-0 text-neutral-500" aria-hidden="true" />
+        <span className="flex-1">
+          Teks Bab 1 per bagian · {terdeteksi}/{URUTAN_BAGIAN.length} terdeteksi
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-neutral-500 transition-transform group-open/teks:rotate-180" aria-hidden="true" />
+      </summary>
+      <ul className="mt-2 flex flex-col divide-y divide-neutral-100">
         {URUTAN_BAGIAN.map((kode) => {
           const label = LABEL_BAGIAN[kode];
           const isi = isiPerKode.get(kode);
           return (
-            <li key={kode} className="py-3">
+            <li key={kode} className="py-2.5">
               {isi ? (
                 <details className="group">
                   <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2.5 text-sm text-neutral-900">
@@ -359,89 +363,141 @@ function CakupanDanBagian({ p }: { p: Pengajuan }) {
           );
         })}
       </ul>
-    </Kartu>
+    </details>
   );
 }
 
-function SkorKriteria({ p }: { p: Pengajuan }) {
+/** Sinkron judul–isi per subbab dalam tabel ringkas, digabung dengan cakupan dokumen. */
+function SinkronPerSubbab({ p }: { p: Pengajuan }) {
+  const judul = "Sinkron judul–isi per subbab Bab 1";
+  const cakupan = p.cakupan ? CAKUPAN[p.cakupan] : null;
+  const keteranganCakupan = cakupan ? (
+    <p className="text-[13px] leading-relaxed text-neutral-600">
+      <span className="font-semibold text-neutral-900">{cakupan.label}.</span> {cakupan.deskripsi}
+    </p>
+  ) : (
+    <p className="rounded-lg bg-red-50 px-3 py-2.5 text-[13px] leading-relaxed text-red-800">
+      Bagian Latar Belakang tidak ditemukan, sehingga pengajuan otomatis ditolak.
+    </p>
+  );
+
   if (p.skorKriteria.length === 0) {
-    const pesan =
-      p.statusAnalisis === "SELESAI"
-        ? "Tidak ada kriteria yang dinilai untuk pengajuan ini."
-        : "Skor per kriteria akan tampil setelah analisis selesai.";
     return (
-      <Kartu judul="Sinkron judul–isi per subbab Bab 1">
+      <Kartu judul={judul}>
+        {p.statusAnalisis === "SELESAI" && keteranganCakupan}
         <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-sm text-neutral-600">
-          {pesan}
+          {p.statusAnalisis === "SELESAI"
+            ? "Tidak ada kriteria yang dinilai untuk pengajuan ini."
+            : "Skor per subbab akan tampil setelah analisis selesai."}
         </p>
+        {p.bagianDokumen.length > 0 && <TeksBagian p={p} />}
       </Kartu>
     );
   }
 
+  const butuhPerKode = new Map(KRITERIA.map((k) => [k.kode as string, labelKebutuhan(k)]));
+
   return (
-    <Kartu judul="Sinkron judul–isi per subbab Bab 1">
-      <ul className="flex flex-col gap-5">
-        {p.skorKriteria.map((k) => {
-          const kutipan = ambilKutipan(k.kutipan);
-          const bobot = k.bobotEfektif ?? k.bobot;
+    <Kartu judul={judul}>
+      {keteranganCakupan}
+      <div className="flex flex-col">
+        <div className="hidden grid-cols-[minmax(0,1fr)_4rem_5.5rem_1rem] gap-3 px-2 pb-2 text-xs font-medium text-neutral-500 sm:grid">
+          <span>Subbab</span>
+          <span className="text-right">Skor</span>
+          <span>Status</span>
+          <span />
+        </div>
+        <ul className="flex flex-col divide-y divide-neutral-100 border-y border-neutral-100">
+          {p.skorKriteria.map((k) => {
+            const kutipan = ambilKutipan(k.kutipan);
+            const bobot = k.bobotEfektif ?? k.bobot;
+            const dinilai = k.dinilai && k.skor !== null;
+            const status = dinilai ? statusSkor(k.skor as number) : null;
+            // Subbab dengan skor penuh tidak perlu saran perbaikan.
+            const saran = dinilai && k.skor === 100 ? null : k.saran;
+            const butuh = butuhPerKode.get(k.kode);
 
-          return (
-            <li key={k.kode} className="flex flex-col gap-2.5 border-t border-neutral-100 pt-4 first:border-t-0 first:pt-0">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col">
-                  <span className="text-sm font-semibold text-neutral-900">{k.nama}</span>
-                  <span className="text-xs text-neutral-600">
-                    Bobot {Number.isInteger(bobot) ? bobot : bobot.toFixed(1)}%
-                    {k.bobotEfektif !== null && k.bobotEfektif !== k.bobot && ` (semula ${k.bobot}%)`}
-                  </span>
-                </div>
-                {k.dinilai && k.skor !== null ? (
-                  <span className="text-sm font-bold text-neutral-900">
-                    {k.skor}
-                    <span className="font-normal text-neutral-600">/100</span>
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium text-neutral-600">Tidak dinilai</span>
-                )}
-              </div>
-
-              {k.dinilai && k.skor !== null && (
-                <div
-                  className="h-1.5 overflow-hidden rounded-full bg-neutral-100"
-                  role="meter"
-                  aria-label={`Skor ${k.nama}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={k.skor}
-                >
-                  <div className={`h-full rounded-full ${warnaSkor(k.skor)}`} style={{ width: `${k.skor}%` }} />
-                </div>
-              )}
-
-              {kutipan.length > 0 && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-neutral-700">Bukti dari dokumen</span>
-                  {kutipan.map((teks, index) => (
-                    <blockquote
-                      key={index}
-                      className="border-l-2 border-neutral-300 pl-3 text-[13px] leading-relaxed text-neutral-700 italic"
-                    >
-                      “{teks}”
-                    </blockquote>
-                  ))}
-                </div>
-              )}
-
-              {k.saran && (
-                <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed text-amber-900">
-                  <span className="font-semibold">Saran: </span>
-                  {k.saran}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+            return (
+              <li key={k.kode}>
+                <details className="group">
+                  <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-1 px-2 py-2.5 hover:bg-neutral-50 sm:grid-cols-[minmax(0,1fr)_4rem_5.5rem_1rem] [&::-webkit-details-marker]:hidden">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-sm font-medium text-neutral-900">{k.nama}</span>
+                      <span className="text-xs text-neutral-500">
+                        Bobot {Number.isInteger(bobot) ? bobot : bobot.toFixed(1)}%
+                        {k.bobotEfektif !== null && k.bobotEfektif !== k.bobot && ` (semula ${k.bobot}%)`}
+                      </span>
+                    </span>
+                    <span className="text-right text-sm font-bold text-neutral-900">
+                      {dinilai ? (
+                        <>
+                          {k.skor}
+                          <span className="font-normal text-neutral-500">/100</span>
+                        </>
+                      ) : (
+                        <span className="text-xs font-medium text-neutral-500">—</span>
+                      )}
+                    </span>
+                    <span className="col-start-1 row-start-2 sm:col-start-auto sm:row-start-auto">
+                      {status ? (
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${status.className}`}>
+                          {status.label}
+                        </span>
+                      ) : (
+                        <span className="inline-flex rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600">
+                          Tidak dinilai
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown
+                      className="col-start-3 row-span-2 row-start-1 size-4 text-neutral-500 transition-transform group-open:rotate-180 sm:col-start-4 sm:row-span-1"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div className="flex flex-col gap-2.5 px-2 pt-1 pb-4">
+                    {dinilai && (
+                      <div
+                        className="h-1.5 overflow-hidden rounded-full bg-neutral-100"
+                        role="meter"
+                        aria-label={`Skor ${k.nama}`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={k.skor as number}
+                      >
+                        <div className={`h-full rounded-full ${warnaSkor(k.skor as number)}`} style={{ width: `${k.skor}%` }} />
+                      </div>
+                    )}
+                    {butuh && <p className="text-xs text-neutral-600">Dinilai dari {butuh}.</p>}
+                    {kutipan.length > 0 && (
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold text-neutral-700">Bukti dari dokumen</span>
+                        {kutipan.map((teks, index) => (
+                          <blockquote
+                            key={index}
+                            className="border-l-2 border-neutral-300 pl-3 text-[13px] leading-relaxed text-neutral-700 italic"
+                          >
+                            “{teks}”
+                          </blockquote>
+                        ))}
+                      </div>
+                    )}
+                    {saran && (
+                      <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed text-amber-900">
+                        <span className="font-semibold">Saran: </span>
+                        {saran}
+                      </p>
+                    )}
+                    {!kutipan.length && !saran && !butuh && (
+                      <p className="text-xs text-neutral-500">Tidak ada catatan untuk subbab ini.</p>
+                    )}
+                  </div>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <TeksBagian p={p} />
     </Kartu>
   );
 }
@@ -462,35 +518,39 @@ function KartuSyarat({ id, checklist, bolehUbah }: { id: string; checklist: Data
   }
 
   const { tahunAjaran, semester } = checklist.pengaturan;
+  const terpenuhi = checklist.butir.filter((b) => b.terpenuhi).length;
   return (
-    <Kartu judul="Syarat akademik">
-      <div className="flex flex-col gap-1">
-        <p className={`text-sm font-semibold ${checklist.lengkap ? "text-green-800" : "text-red-800"}`}>
-          {checklist.lengkap ? "Semua syarat terpenuhi" : "Syarat belum lengkap"}
-        </p>
-        <p className="text-xs text-neutral-600">
-          Periode {tahunAjaran} {semester === "GANJIL" ? "Ganjil" : "Genap"}
-          {checklist.adaDataAkademik ? "" : " · Nomor BP tidak ada di data impor, isi manual."}
-        </p>
-      </div>
+    // Ringkas satu baris bila semua terpenuhi; rincian (dan koreksi) terbuka otomatis bila ada yang belum.
+    <KartuLipat
+      judul="Syarat akademik"
+      ringkasan={`${terpenuhi}/${checklist.butir.length} terpenuhi${checklist.lengkap ? "" : " · syarat belum lengkap"}`}
+      nada={checklist.lengkap ? "baik" : "bahaya"}
+      terbuka={!checklist.lengkap}
+    >
+      <p className="text-xs text-neutral-600">
+        Periode {tahunAjaran} {semester === "GANJIL" ? "Ganjil" : "Genap"}
+        {checklist.adaDataAkademik ? "" : " · Nomor BP tidak ada di data impor, isi manual."}
+      </p>
       <ChecklistSyarat
         pengajuanId={id}
         butir={checklist.butir}
         bolehUbah={bolehUbah}
         adaDataAkademik={checklist.adaDataAkademik}
       />
-    </Kartu>
+    </KartuLipat>
   );
 }
 
 function KartuRiwayat({ duplikasi, jumlahRepository, jumlahPengajuanLain }: { duplikasi: HasilDuplikasi[]; jumlahRepository: number; jumlahPengajuanLain: number }) {
+  const ringkas = ringkasDuplikasi(duplikasi);
+  const identik = duplikasi.some((d) => d.identik);
   return (
-    <section
-      className={`flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6 ${
-        duplikasi.some((d) => d.identik) ? "ring-2 ring-red-200" : ""
-      }`}
+    <KartuLipat
+      judul="Riwayat penelitian serupa"
+      ringkasan={ringkas ? `${ringkas.judul} · ${duplikasi.length} judul serupa` : "Belum ada judul serupa"}
+      nada={identik ? "bahaya" : duplikasi.some((d) => d.tingkat === "SANGAT_MIRIP") ? "waspada" : ringkas ? "netral" : "baik"}
+      sorot={identik}
     >
-      <h2 className="text-[15px] font-semibold text-neutral-900">Riwayat penelitian serupa</h2>
       <p className="text-[13px] leading-relaxed text-neutral-600">
         Judul dibandingkan dengan{" "}
         <Link href="/judul-terdahulu" className="font-medium text-brand underline">
@@ -500,7 +560,7 @@ function KartuRiwayat({ duplikasi, jumlahRepository, jumlahPengajuanLain }: { du
         diurutkan dari yang paling mirip.
       </p>
       <RiwayatSerupa daftar={duplikasi} jumlahRepository={jumlahRepository} />
-    </section>
+    </KartuLipat>
   );
 }
 
@@ -512,9 +572,17 @@ function KartuRubrikProdi({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan
   const latarBelakang = p.bagianDokumen.find((b) => b.kode === "LATAR_BELAKANG")?.isi ?? null;
   const formula = cekFormulaJudul(p.judul, peminatan);
   const hasilPeminatan = tentukanPeminatan(p.judul, latarBelakang, peminatan);
+  const jumlahKomponen = formula.komponen.filter((k) => k.ada).length;
+  const nada: NadaRingkasan = formula.lengkap && hasilPeminatan.terpilih ? "netral" : "waspada";
 
   return (
-    <Kartu judul="Rubrik prodi">
+    <KartuLipat
+      judul="Rubrik prodi"
+      ringkasan={`Formula judul ${jumlahKomponen}/4 · Peminatan ${hasilPeminatan.terpilih ?? "tidak cocok"} · ${
+        duplikasi.length ? `${duplikasi.length} judul serupa` : "tidak ada duplikasi"
+      }`}
+      nada={nada}
+    >
       <div className="flex flex-col gap-2">
         <h3 className="text-[13px] font-semibold text-neutral-900">
           Formula judul{" "}
@@ -569,7 +637,7 @@ function KartuRubrikProdi({ p, peminatan, duplikasi }: { p: Pengajuan; peminatan
             : "Tidak ada judul terdahulu yang mirip."}
         </p>
       </div>
-    </Kartu>
+    </KartuLipat>
   );
 }
 
@@ -681,38 +749,38 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
         </p>
       )}
       {(p.statusAnalisis === "MENUNGGU" || p.statusAnalisis === "DIPROSES") && <MuatUlangOtomatis />}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6">
-          <KartuRiwayat
-            duplikasi={duplikasi}
-            jumlahRepository={jumlahRepository}
-            jumlahPengajuanLain={pembanding.length - jumlahRepository}
-          />
-          <Suspense fallback={<div className="h-40 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />}>
-            <KartuKemiripanIsi id={id} />
-          </Suspense>
-          <KartuRubrikProdi p={p} peminatan={peminatan} duplikasi={duplikasi} />
-          <SkorKriteria p={p} />
-          {/* Jejak penalaran paling bawah supaya hasil analisis terbaca lebih dulu. */}
-          <JejakPenalaran
-            pengajuanId={id}
-            jejak={jejak}
-            selesai={p.statusAnalisis === "SELESAI"}
-            arsip={p.arsip}
-            bolehJalankan={punyaIzin(pengguna.peran, "pengajuan:ubah")}
-          />
-        </div>
+      {/* Hasil dan keputusan di atas (juga di HP), rincian di bawah dalam kartu yang bisa dibuka-tutup. */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
           <HasilRingkas p={p} peminatan={peminatan} duplikasi={duplikasi} akhir={jejak} />
           <KartuSyarat id={id} checklist={checklist} bolehUbah={punyaIzin(pengguna.peran, "syarat:koreksi")} />
-          <KartuKeputusan
-            id={id}
-            p={p}
-            alasanTidakBisaSetuju={alasanTidakBisaSetuju}
-            bolehMemutuskan={punyaIzin(pengguna.peran, "keputusan:tetapkan")}
-          />
-          <CakupanDanBagian p={p} />
         </div>
+        <KartuKeputusan
+          id={id}
+          p={p}
+          alasanTidakBisaSetuju={alasanTidakBisaSetuju}
+          bolehMemutuskan={punyaIzin(pengguna.peran, "keputusan:tetapkan")}
+        />
+      </div>
+      <div className="flex flex-col gap-4">
+        <SinkronPerSubbab p={p} />
+        <KartuRiwayat
+          duplikasi={duplikasi}
+          jumlahRepository={jumlahRepository}
+          jumlahPengajuanLain={pembanding.length - jumlahRepository}
+        />
+        <Suspense fallback={<div className="h-16 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />}>
+          <KartuKemiripanIsi id={id} />
+        </Suspense>
+        <KartuRubrikProdi p={p} peminatan={peminatan} duplikasi={duplikasi} />
+        {/* Jejak penalaran paling bawah supaya hasil analisis terbaca lebih dulu. */}
+        <JejakPenalaran
+          pengajuanId={id}
+          jejak={jejak}
+          selesai={p.statusAnalisis === "SELESAI"}
+          arsip={p.arsip}
+          bolehJalankan={punyaIzin(pengguna.peran, "pengajuan:ubah")}
+        />
       </div>
     </div>
   );
@@ -726,13 +794,11 @@ function KerangkaDetail() {
         <div className="h-9 w-full max-w-2xl animate-pulse rounded-lg bg-neutral-200" />
         <div className="h-5 w-full max-w-md animate-pulse rounded bg-neutral-100" />
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="h-96 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />
-        <div className="flex flex-col gap-6">
-          <div className="h-40 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />
-          <div className="h-64 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />
-        </div>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="h-64 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />
+        <div className="h-64 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />
       </div>
+      <div className="h-96 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />
     </div>
   );
 }

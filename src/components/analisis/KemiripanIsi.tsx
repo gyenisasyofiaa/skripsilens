@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { TingkatKemiripanIsi } from "@/lib/kemiripan-isi";
 import type { RingkasanKemiripanIsi } from "@/server/syarat/isi";
+import KartuLipat, { type NadaRingkasan } from "@/components/ui/KartuLipat";
 
 const TINGKAT: Record<TingkatKemiripanIsi, { label: string; kartu: string; pil: string }> = {
   TINGGI: { label: "Isi sangat mirip", kartu: "border-red-200 bg-red-50 text-red-900", pil: "bg-red-600 text-white" },
@@ -13,12 +14,20 @@ const TINGKAT: Record<TingkatKemiripanIsi, { label: string; kartu: string; pil: 
 export default function KemiripanIsi({ data }: { data: RingkasanKemiripanIsi }) {
   const { adaTeks, jumlahBab1Terdahulu, jumlahPengajuanLain, hasil } = data;
   const tinggi = hasil.some((h) => h.tingkat === "TINGGI");
+  const teratas = hasil[0];
+  const [ringkasan, nada]: [string, NadaRingkasan] = !adaTeks
+    ? ["Teks Bab 1 tidak tersedia", "netral"]
+    : jumlahBab1Terdahulu + jumlahPengajuanLain === 0
+      ? ["Belum ada Bab 1 pembanding", "waspada"]
+      : !teratas
+        ? ["Tidak ada Bab 1 lain yang isinya mirip", "baik"]
+        : [
+            `${hasil.length} Bab 1 mirip · tertinggi ${TINGKAT[teratas.tingkat].label.toLowerCase()} (topik ${teratas.kemiripan}%)`,
+            tinggi ? "bahaya" : teratas.tingkat === "SEDANG" ? "waspada" : "netral",
+          ];
 
   return (
-    <section
-      className={`flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6 ${tinggi ? "ring-2 ring-red-200" : ""}`}
-    >
-      <h2 className="text-[15px] font-semibold text-neutral-900">Kemiripan isi Bab 1</h2>
+    <KartuLipat judul="Kemiripan isi Bab 1" ringkasan={ringkasan} nada={nada} sorot={tinggi}>
       <p className="text-[13px] leading-relaxed text-neutral-600">
         Isi Bab 1 dibandingkan dengan{" "}
         <Link href="/judul-terdahulu" className="font-medium text-brand underline">
@@ -73,6 +82,6 @@ export default function KemiripanIsi({ data }: { data: RingkasanKemiripanIsi }) 
           })}
         </ol>
       )}
-    </section>
+    </KartuLipat>
   );
 }
