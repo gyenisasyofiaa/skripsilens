@@ -7,6 +7,7 @@ import Paginasi from "@/components/daftar/Paginasi";
 import TombolEkspor from "@/components/daftar/TombolEkspor";
 import FormImpor from "@/components/impor/FormImpor";
 import FormJudul from "@/components/judul/FormJudul";
+import SinkronRepository from "@/components/judul/SinkronRepository";
 import UnggahBab1 from "@/components/judul/UnggahBab1";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Dialog from "@/components/ui/Dialog";
@@ -15,6 +16,7 @@ import TombolHapus from "@/components/ui/TombolHapus";
 import { buatHref, rapikanParam, type ParamDaftar } from "@/lib/daftar";
 import { wajibIzin } from "@/server/auth/sesi";
 import { URUTAN_JUDUL, ambilDaftarJudul } from "@/server/daftar/referensi";
+import { URL_REPOSITORY } from "@/server/judul/sinkron";
 import { ambilPeminatanAktif } from "@/server/syarat";
 import { hapusBab1Terdahulu, hapusJudulTerdahulu, hapusSemuaJudulTerdahulu, imporJudulTerdahulu } from "./actions";
 
@@ -202,6 +204,9 @@ export default function JudulTerdahuluPage({ searchParams }: PageProps<"/judul-t
         </Suspense>
 
         <div className="flex flex-col gap-6">
+          <Kartu judul="Sinkronkan dari repository">
+            <SinkronRepository url={URL_REPOSITORY} />
+          </Kartu>
           <Kartu judul="Tambah satu judul">
             <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-neutral-100" />}>
               <FormSamping />
