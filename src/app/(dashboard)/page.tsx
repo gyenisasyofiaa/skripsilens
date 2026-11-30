@@ -53,6 +53,21 @@ async function Sapaan() {
   return <>Selamat datang, {nama}</>;
 }
 
+const KELAS_KARTU =
+  "group flex flex-col gap-2 rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-brand/40 hover:bg-neutral-50/60 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none sm:p-5";
+
+const KELAS_ANGKA =
+  "relative -mx-1 rounded-md px-1 underline-offset-4 hover:bg-amber-50 hover:underline focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none";
+
+function PanahKartu() {
+  return (
+    <ArrowRight
+      className="size-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5 group-hover:text-brand"
+      aria-hidden="true"
+    />
+  );
+}
+
 async function KartuRingkasan() {
   await wajibMasuk();
 
@@ -77,27 +92,71 @@ async function KartuRingkasan() {
   const jumlah = (status: string) => akhir.filter((a) => a.status === status).length;
 
   const ringkasan = [
-    { label: "Total pengajuan", nilai: total, className: "text-neutral-900" },
-    { label: "Menunggu keputusan", nilai: menunggu, className: "text-neutral-900" },
-    { label: "Rekomendasi diterima", nilai: jumlah("DITERIMA"), className: "text-green-800" },
+    { label: "Total pengajuan", nilai: total, className: "text-neutral-900", href: "/pengajuan" },
     {
-      label: "Perlu revisi / ditolak",
-      nilai: `${jumlah("PERLU_REVISI")} / ${jumlah("DITOLAK")}`,
-      className: "text-amber-800",
+      label: "Menunggu keputusan",
+      nilai: menunggu,
+      className: "text-neutral-900",
+      href: "/pengajuan?keputusan=MENUNGGU",
+    },
+    {
+      label: "Rekomendasi diterima",
+      nilai: jumlah("DITERIMA"),
+      className: "text-green-800",
+      href: "/pengajuan?rekomendasi=DITERIMA",
     },
   ];
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       {ringkasan.map((item) => (
-        <div
+        <Link
           key={item.label}
-          className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-white p-4 sm:p-5"
+          href={item.href}
+          aria-label={`${item.label}: ${item.nilai}. Buka Daftar Pengajuan`}
+          className={KELAS_KARTU}
         >
-          <span className="text-[13px] text-neutral-600">{item.label}</span>
+          <span className="flex items-start justify-between gap-2 text-[13px] text-neutral-600">
+            {item.label}
+            <PanahKartu />
+          </span>
           <span className={`text-2xl font-bold sm:text-3xl ${item.className}`}>{item.nilai}</span>
-        </div>
+        </Link>
       ))}
+
+      {/* Seluruh kartu membuka gabungan perlu revisi + ditolak; angka masing-masing membuka filternya sendiri. */}
+      <div className={`relative ${KELAS_KARTU}`}>
+        <Link
+          href="/pengajuan?rekomendasi=PERLU_REVISI_DITOLAK"
+          aria-label={`Perlu revisi atau ditolak: ${jumlah("PERLU_REVISI") + jumlah("DITOLAK")}. Buka Daftar Pengajuan`}
+          className="absolute inset-0 rounded-xl focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+        />
+        <span className="pointer-events-none flex items-start justify-between gap-2 text-[13px] text-neutral-600">
+          Perlu revisi / ditolak
+          <PanahKartu />
+        </span>
+        <span className="flex items-baseline gap-1.5 text-2xl font-bold text-amber-800 sm:text-3xl">
+          <Link
+            href="/pengajuan?rekomendasi=PERLU_REVISI"
+            title="Lihat yang perlu revisi"
+            aria-label={`Perlu revisi: ${jumlah("PERLU_REVISI")}`}
+            className={KELAS_ANGKA}
+          >
+            {jumlah("PERLU_REVISI")}
+          </Link>
+          <span className="pointer-events-none" aria-hidden="true">
+            /
+          </span>
+          <Link
+            href="/pengajuan?rekomendasi=DITOLAK"
+            title="Lihat yang ditolak"
+            aria-label={`Ditolak: ${jumlah("DITOLAK")}`}
+            className={KELAS_ANGKA}
+          >
+            {jumlah("DITOLAK")}
+          </Link>
+        </span>
+      </div>
     </div>
   );
 }

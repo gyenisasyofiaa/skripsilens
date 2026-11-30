@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import { bacaHalaman, bacaTanggal, pilihDari, type ParamDaftar } from "@/lib/daftar";
+import { bacaFilterRekomendasi, bacaHalaman, bacaTanggal, pilihDari, type ParamDaftar } from "@/lib/daftar";
 import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 import { prisma } from "@/server/db/client";
 import { hitungRekomendasiAkhir } from "@/server/pakar/rekomendasi";
@@ -21,13 +21,14 @@ export const FILTER_STATUS = ["MENUNGGU", "DIPROSES", "SELESAI", "GAGAL"] as con
 export const FILTER_KEPUTUSAN = ["MENUNGGU", "DISETUJUI", "REVISI", "DITOLAK"] as const;
 export const FILTER_SINKRON = ["DITERIMA", "TIDAK_SINKRON", "DITOLAK"] as const;
 
-export const KUNCI_FILTER_PENGAJUAN = ["cari", "status", "keputusan", "sinkron", "dari", "sampai", "urut"];
+export const KUNCI_FILTER_PENGAJUAN = ["cari", "status", "keputusan", "sinkron", "rekomendasi", "dari", "sampai", "urut"];
 
 function bangunWhere(p: ParamDaftar): Prisma.PengajuanWhereInput {
   const cari = p.cari?.trim();
   const status = pilihDari(p.status, FILTER_STATUS);
   const keputusan = pilihDari(p.keputusan, FILTER_KEPUTUSAN);
   const sinkron = pilihDari(p.sinkron, FILTER_SINKRON);
+  const rekomendasi = bacaFilterRekomendasi(p.rekomendasi);
   const dari = bacaTanggal(p.dari);
   const sampai = bacaTanggal(p.sampai, true);
 
@@ -43,6 +44,7 @@ function bangunWhere(p: ParamDaftar): Prisma.PengajuanWhereInput {
     }),
     ...(status && { statusAnalisis: status }),
     ...(sinkron && { rekomendasi: sinkron }),
+    ...(rekomendasi && { inferensi: { is: { kesimpulan: { in: rekomendasi } } } }),
     ...(keputusan && {
       keputusan: keputusan === "MENUNGGU" ? { is: null } : { is: { keputusan } },
     }),

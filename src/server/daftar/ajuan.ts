@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import { bacaHalaman, bacaTanggal, pilihDari, type ParamDaftar } from "@/lib/daftar";
+import { bacaFilterRekomendasi, bacaHalaman, bacaTanggal, pilihDari, type ParamDaftar } from "@/lib/daftar";
 import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 import { prisma } from "@/server/db/client";
 import { hitungRekomendasiAkhir } from "@/server/pakar/rekomendasi";
@@ -16,11 +16,12 @@ export const URUTAN_AJUAN = {
 type KunciUrutan = keyof typeof URUTAN_AJUAN;
 
 export const FILTER_STATUS_AJUAN = ["MENUNGGU", "DISETUJUI", "REVISI", "DITOLAK"] as const;
-export const KUNCI_FILTER_AJUAN = ["cari", "keputusan", "dari", "sampai", "urut"];
+export const KUNCI_FILTER_AJUAN = ["cari", "keputusan", "rekomendasi", "dari", "sampai", "urut"];
 
 function bangunWhere(p: ParamDaftar): Prisma.AjuanWhereInput {
   const cari = p.cari?.trim();
   const status = pilihDari(p.keputusan, FILTER_STATUS_AJUAN);
+  const rekomendasi = bacaFilterRekomendasi(p.rekomendasi);
   const dari = bacaTanggal(p.dari);
   const sampai = bacaTanggal(p.sampai, true);
   return {
@@ -34,6 +35,10 @@ function bangunWhere(p: ParamDaftar): Prisma.AjuanWhereInput {
       ],
     }),
     ...(status && { status: status === "MENUNGGU" ? null : status }),
+    // Mahasiswa yang punya minimal satu judul aktif dengan rekomendasi akhir tersebut.
+    ...(rekomendasi && {
+      judul: { some: { arsip: false, inferensi: { is: { kesimpulan: { in: rekomendasi } } } } },
+    }),
     ...((dari || sampai) && { putaranDiajukanPada: { gte: dari, lte: sampai } }),
   };
 }
