@@ -520,12 +520,11 @@ function KartuSyarat({ id, checklist, bolehUbah }: { id: string; checklist: Data
   const { tahunAjaran, semester } = checklist.pengaturan;
   const terpenuhi = checklist.butir.filter((b) => b.terpenuhi).length;
   return (
-    // Ringkas satu baris bila semua terpenuhi; rincian (dan koreksi) terbuka otomatis bila ada yang belum.
+    // Selalu tertutup supaya penilaian utama jadi fokus; ringkasan berwarna merah bila ada syarat yang belum terpenuhi.
     <KartuLipat
       judul="Syarat akademik"
-      ringkasan={`${terpenuhi}/${checklist.butir.length} terpenuhi${checklist.lengkap ? "" : " · syarat belum lengkap"}`}
+      ringkasan={`${terpenuhi}/${checklist.butir.length} terpenuhi${checklist.lengkap ? "" : " · klik untuk melihat atau mengoreksi"}`}
       nada={checklist.lengkap ? "baik" : "bahaya"}
-      terbuka={!checklist.lengkap}
     >
       <p className="text-xs text-neutral-600">
         Periode {tahunAjaran} {semester === "GANJIL" ? "Ganjil" : "Genap"}
