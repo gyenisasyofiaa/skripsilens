@@ -98,32 +98,19 @@ export default function JejakPenalaran({ pengajuanId, jejak, selesai, arsip, bol
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-semibold text-neutral-900">1. Fakta dasar (dari modul NLP dan syarat akademik)</h3>
-        <ul className="grid gap-1.5 sm:grid-cols-2">
-          {jejak.faktaAwal.map((f) => (
-            <li
-              key={f.kode}
-              className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
-                f.benar ? "border-blue-200 bg-blue-50/50" : "border-neutral-100 text-neutral-500"
-              }`}
-            >
-              {f.benar ? (
-                <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-blue-700" aria-label="Benar" />
-              ) : (
-                <CircleDashed className="mt-0.5 size-3.5 shrink-0" aria-label="Salah" />
-              )}
-              <span className="flex flex-col gap-0.5">
-                <span className={f.benar ? "text-neutral-900" : ""}>
-                  <Kode kode={f.kode} aktif={f.benar} /> {deskripsi.get(f.kode) ?? f.deskripsi}
-                </span>
-                <span className="text-[11px] text-neutral-600">{f.nilai}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+      <div className="flex flex-col gap-1.5">
+        <h3 className="text-[13px] font-semibold text-neutral-900">1. Kesimpulan</h3>
+        <p className="text-[13px] leading-relaxed text-neutral-700">
+          {memakaiR0
+            ? "Tidak ada aturan yang menghasilkan kesimpulan, sehingga dipakai aturan bawaan R0: PERLU REVISI."
+            : tujuanTercapai.length > 1
+              ? `Tercapai beberapa kesimpulan (${tujuanTercapai.map((h) => LABEL_HASIL[h]).join(", ")}). Dipilih yang prioritasnya tertinggi (DITOLAK > PERLU REVISI > DITERIMA): ${LABEL_HASIL[jejak.kesimpulan]}.`
+              : `Kesimpulan: ${LABEL_HASIL[jejak.kesimpulan]}.`}
+        </p>
+        <p className="text-[11px] text-neutral-500">
+          Inferensi berhenti setelah {iterasi.length} iterasi karena tidak ada aturan baru yang premisnya terpenuhi (titik tetap).
+        </p>
       </div>
-
       <div className="flex flex-col gap-2">
         <h3 className="text-[13px] font-semibold text-neutral-900">2. Aturan yang aktif per iterasi</h3>
         {iterasi.length === 0 ? (
@@ -165,19 +152,32 @@ export default function JejakPenalaran({ pengajuanId, jejak, selesai, arsip, bol
         )}
       </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-neutral-100 pt-3">
-        <h3 className="text-[13px] font-semibold text-neutral-900">3. Kesimpulan</h3>
-        <p className="text-[13px] leading-relaxed text-neutral-700">
-          {memakaiR0
-            ? "Tidak ada aturan yang menghasilkan kesimpulan, sehingga dipakai aturan bawaan R0: PERLU REVISI."
-            : tujuanTercapai.length > 1
-              ? `Tercapai beberapa kesimpulan (${tujuanTercapai.map((h) => LABEL_HASIL[h]).join(", ")}). Dipilih yang prioritasnya tertinggi (DITOLAK > PERLU REVISI > DITERIMA): ${LABEL_HASIL[jejak.kesimpulan]}.`
-              : `Kesimpulan: ${LABEL_HASIL[jejak.kesimpulan]}.`}
-        </p>
-        <p className="text-[11px] text-neutral-500">
-          Inferensi berhenti setelah {iterasi.length} iterasi karena tidak ada aturan baru yang premisnya terpenuhi (titik tetap).
-        </p>
+      <div className="flex flex-col gap-2 border-t border-neutral-100 pt-3">
+        <h3 className="text-[13px] font-semibold text-neutral-900">3. Fakta dasar (dari modul NLP dan syarat akademik)</h3>
+        <ul className="grid gap-1.5 sm:grid-cols-2">
+          {jejak.faktaAwal.map((f) => (
+            <li
+              key={f.kode}
+              className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                f.benar ? "border-blue-200 bg-blue-50/50" : "border-neutral-100 text-neutral-500"
+              }`}
+            >
+              {f.benar ? (
+                <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-blue-700" aria-label="Benar" />
+              ) : (
+                <CircleDashed className="mt-0.5 size-3.5 shrink-0" aria-label="Salah" />
+              )}
+              <span className="flex flex-col gap-0.5">
+                <span className={f.benar ? "text-neutral-900" : ""}>
+                  <Kode kode={f.kode} aktif={f.benar} /> {deskripsi.get(f.kode) ?? f.deskripsi}
+                </span>
+                <span className="text-[11px] text-neutral-600">{f.nilai}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
+
     </section>
   );
 }
