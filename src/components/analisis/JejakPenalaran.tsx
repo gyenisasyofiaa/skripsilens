@@ -7,6 +7,7 @@ import { LABEL_HASIL, type ParameterFakta } from "@/lib/pakar/bawaan";
 import { bacaParameter, deskripsiDenganAmbang } from "@/lib/pakar/fakta";
 import { ringkasJejak } from "@/lib/pakar/inferensi";
 import type { JejakInferensi } from "@/server/pakar/rekomendasi";
+import KartuLipat from "@/components/ui/KartuLipat";
 
 const formatTanggal = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 
@@ -69,20 +70,23 @@ export default function JejakPenalaran({ pengajuanId, jejak, selesai, arsip, bol
   const tujuanTercapai = [...new Set(jejak.alasan.filter((a) => a.aturan !== "R0").map((a) => a.hasil))];
 
   return (
-    <section className="flex flex-col gap-5 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-[15px] font-semibold text-neutral-900">Jejak penalaran sistem pakar</h2>
-          <p className="text-xs text-neutral-600">
-            Forward chaining · basis aturan{" "}
-            <Link href="/basis-aturan" className="font-medium text-brand underline">
-              versi {jejak.versiNomor}
-            </Link>{" "}
-            · dijalankan {formatTanggal.format(jejak.dijalankanPada)} WIB
-          </p>
-        </div>
-        <StatusBadge status={jejak.kesimpulan} />
-      </div>
+    <KartuLipat
+      judul="Jejak penalaran sistem pakar"
+      ringkasan={
+        kedaluwarsa
+          ? `Basis aturan versi ${jejak.versiNomor} (terbaru ${jejak.versiTerbaruNomor}) · ${iterasi.length} iterasi`
+          : `Basis aturan versi ${jejak.versiNomor} · ${iterasi.length} iterasi · ${jejak.alasan.length} aturan penentu`
+      }
+      nada={kedaluwarsa ? "waspada" : "netral"}
+      aksi={<StatusBadge status={jejak.kesimpulan} />}
+    >
+      <p className="text-xs text-neutral-600">
+        Forward chaining · basis aturan{" "}
+        <Link href="/basis-aturan" className="font-medium text-brand underline">
+          versi {jejak.versiNomor}
+        </Link>{" "}
+        · dijalankan {formatTanggal.format(jejak.dijalankanPada)} WIB
+      </p>
 
       <p className="rounded-lg bg-neutral-50 px-3 py-2.5 font-mono text-[13px] leading-relaxed break-words text-neutral-900">{ringkas}</p>
 
@@ -178,6 +182,6 @@ export default function JejakPenalaran({ pengajuanId, jejak, selesai, arsip, bol
           Inferensi berhenti setelah {iterasi.length} iterasi karena tidak ada aturan baru yang premisnya terpenuhi (titik tetap).
         </p>
       </div>
-    </section>
+    </KartuLipat>
   );
 }
