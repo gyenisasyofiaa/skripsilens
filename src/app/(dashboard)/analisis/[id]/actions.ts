@@ -141,6 +141,17 @@ export async function simpanKoreksiSyarat(pengajuanId: string, data: FormData) {
   refresh();
 }
 
+/** Menghapus semua koreksi manual syarat untuk pengajuan ini, sehingga semua butir mengikuti data impor. */
+export async function ikutiDataSemuaSyarat(pengajuanId: string) {
+  const akses = await periksaIzin("syarat:koreksi");
+  if (!akses.ok) return;
+  const judul = await prisma.pengajuan.findUnique({ where: { id: pengajuanId }, select: { ajuanId: true } });
+  if (!judul) return;
+  await prisma.koreksiSyarat.deleteMany({ where: { pengajuan: { ajuanId: judul.ajuanId } } });
+  await jalankanInferensiBanyak({ ajuanId: judul.ajuanId, arsip: false });
+  refresh();
+}
+
 /** Menjalankan ulang sistem pakar untuk satu judul, misal setelah basis aturan atau data acuan berubah. */
 export async function jalankanUlangInferensi(pengajuanId: string) {
   const akses = await periksaIzin("pengajuan:ubah");

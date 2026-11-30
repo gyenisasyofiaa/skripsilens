@@ -9,6 +9,7 @@ import { perbaruiInferensiNanti } from "@/server/pakar/jadwal";
 import { prisma } from "@/server/db/client";
 import { bacaBerkasCsv } from "@/server/impor/berkas";
 import type { StateImpor } from "@/types/impor";
+import { hapusKoreksiMahasiswaBaru } from "@/server/syarat";
 
 export async function imporDataAkademik(_s: StateImpor, data: FormData): Promise<StateImpor> {
   const akses = await periksaIzin("data-akademik:kelola");
@@ -26,12 +27,20 @@ export async function imporDataAkademik(_s: StateImpor, data: FormData): Promise
     return { status: "gagal", pesan: "Tidak ada baris valid yang dapat diimpor.", galat: galat.slice(0, 20) };
   }
 
+  let koreksiDihapus = 0;
   try {
+    const sudahAda = new Set(
+      (await prisma.dataAkademik.findMany({ where: { pengaturanId }, select: { nomorBp: true } })).map((d) => d.nomorBp),
+    );
     // Data per periode diganti seluruhnya agar sama persis dengan file terbaru dari bagian akademik.
     await prisma.$transaction([
       prisma.dataAkademik.deleteMany({ where: { pengaturanId } }),
       prisma.dataAkademik.createMany({ data: baris.map((b) => ({ ...b, pengaturanId })) }),
     ]);
+    koreksiDihapus = await hapusKoreksiMahasiswaBaru(
+      pengaturanId,
+      baris.map((b) => b.nomorBp).filter((bp) => !sudahAda.has(bp)),
+    );
   } catch (error) {
     console.error("Gagal mengimpor data akademik:", error);
     return { status: "gagal", pesan: "Impor gagal disimpan. Coba lagi." };
@@ -42,7 +51,9 @@ export async function imporDataAkademik(_s: StateImpor, data: FormData): Promise
   refresh();
   return {
     status: "berhasil",
-    pesan: `${baris.length} data mahasiswa diimpor${galat.length ? `, ${galat.length} baris dilewati` : ""}.`,
+    pesan: `${baris.length} data mahasiswa diimpor${galat.length ? `, ${galat.length} baris dilewati` : ""}.${
+      koreksiDihapus ? ` ${koreksiDihapus} koreksi manual syarat diganti dengan data impor.` : ""
+    }`,
     galat: galat.slice(0, 20),
   };
 }
@@ -62,6 +73,7 @@ export async function simpanBarisAkademik(_s: StateForm, data: FormData): Promis
       if (!count) return { status: "gagal", pesan: "Data tidak ditemukan." };
     } else {
       await prisma.dataAkademik.create({ data: isi });
+      await hapusKoreksiMahasiswaBaru(isi.pengaturanId, [isi.nomorBp]);
     }
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
