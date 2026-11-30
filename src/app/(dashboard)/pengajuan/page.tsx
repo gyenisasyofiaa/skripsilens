@@ -104,6 +104,8 @@ async function Tabel({ searchParams }: { searchParams: PageProps<"/pengajuan">["
   const { daftar, total, halaman, per } = await ambilDaftarAjuan(p);
   const bolehHapus = punyaIzin(pengguna.peran, "pengajuan:hapus");
   const adaFilter = KUNCI_FILTER_AJUAN.some((k) => k !== "urut" && p[k]);
+  // Nomor berlanjut antarhalaman: halaman 2 dengan 10 baris per halaman dimulai dari 11.
+  const nomorAwal = (halaman - 1) * per + 1;
 
   return (
     <div className="flex flex-col gap-4">
@@ -134,11 +136,12 @@ async function Tabel({ searchParams }: { searchParams: PageProps<"/pengajuan">["
         <>
           {/* Ponsel: kartu */}
           <ul className="flex flex-col gap-3 md:hidden">
-            {daftar.map((d) => (
+            {daftar.map((d, i) => (
               <li key={d.id} className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-2">
                   <Link href={`/pengajuan/${d.id}`} className="min-w-0">
                     <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-neutral-900">
+                      <span className="font-normal text-neutral-500 tabular-nums">{nomorAwal + i}.</span>
                       {d.namaMahasiswa}
                       <BadgePutaran putaranKe={d.putaranKe} />
                     </p>
@@ -164,16 +167,21 @@ async function Tabel({ searchParams }: { searchParams: PageProps<"/pengajuan">["
             <table className="w-full min-w-200 text-left text-sm">
               <thead className="bg-neutral-50">
                 <tr>
-                  {["Mahasiswa", "Judul usulan", "Status", "Diajukan", ""].map((k) => (
-                    <th key={k} scope="col" className="border-b border-neutral-200 px-4 py-3 text-xs font-semibold text-neutral-600">
+                  {["No", "Mahasiswa", "Judul usulan", "Status", "Diajukan", ""].map((k) => (
+                    <th
+                      key={k}
+                      scope="col"
+                      className={`border-b border-neutral-200 py-3 text-xs font-semibold text-neutral-600 ${k === "No" ? "w-12 pr-0 pl-4" : "px-4"}`}
+                    >
                       {k || <span className="sr-only">Aksi</span>}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {daftar.map((d) => (
+                {daftar.map((d, i) => (
                   <tr key={d.id} className="group hover:bg-neutral-50/60">
+                    <td className="py-3.5 pr-0 pl-4 align-top text-neutral-500 tabular-nums">{nomorAwal + i}</td>
                     <td className="w-56 px-4 py-3.5 align-top">
                       <Link href={`/pengajuan/${d.id}`} className="font-semibold text-neutral-900 hover:text-brand">
                         {d.namaMahasiswa}

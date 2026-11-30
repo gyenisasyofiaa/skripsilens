@@ -124,8 +124,11 @@ async function DaftarJudul({ searchParams }: { searchParams: SearchParams }) {
         />
       ) : (
         <ol className="flex flex-col divide-y divide-neutral-100">
-          {daftar.map((j) => (
+          {daftar.map((j, i) => (
             <li key={j.id} className="flex items-start gap-2 py-3">
+              <span className="w-8 shrink-0 text-right text-[13px] leading-relaxed text-neutral-500 tabular-nums">
+                {(halaman - 1) * per + i + 1}.
+              </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-[13px] leading-relaxed font-medium text-neutral-900">{j.judul}</span>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-600">
