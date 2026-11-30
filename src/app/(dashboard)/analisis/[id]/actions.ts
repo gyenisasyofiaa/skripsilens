@@ -1,12 +1,15 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
 import { periksaIzin } from "@/server/auth/sesi";
 import { jalankanInferensi, jalankanInferensiBanyak } from "@/server/pakar";
 import { prisma } from "@/server/db/client";
 import { perbaruiStatusAjuan } from "@/server/ajuan";
 import { hitungChecklistSyarat } from "@/server/syarat";
+import { setPesanKilat } from "@/server/pesan-kilat";
+import { LABEL_KEPUTUSAN } from "@/lib/label";
 
 const JENIS_KEPUTUSAN: JenisKeputusan[] = ["DISETUJUI", "REVISI", "DITOLAK"];
 const MAKS_PANJANG_CATATAN = 1000;
@@ -45,15 +48,17 @@ export async function simpanKeputusan(
 
   const jenis = keputusan as JenisKeputusan;
   const nilai = { keputusan: jenis, catatan };
+  let judulDiputuskan: { urutan: number; namaMahasiswa: string };
 
   try {
     const pengajuan = await prisma.pengajuan.findUnique({
       where: { id: pengajuanId },
-      select: { statusAnalisis: true, arsip: true, ajuanId: true },
+      select: { statusAnalisis: true, arsip: true, ajuanId: true, urutan: true, namaMahasiswa: true },
     });
     if (!pengajuan) {
       return { status: "gagal", pesan: "Judul tidak ditemukan.", nilai };
     }
+    judulDiputuskan = pengajuan;
     if (pengajuan.arsip) {
       return { status: "gagal", pesan: "Judul ini berasal dari pengajuan sebelumnya (riwayat) dan tidak dapat diputuskan lagi.", nilai };
     }
@@ -101,8 +106,12 @@ export async function simpanKeputusan(
     return { status: "gagal", pesan: "Keputusan gagal disimpan. Coba lagi.", nilai };
   }
 
-  refresh();
-  return { status: "berhasil", pesan: "Keputusan tersimpan." };
+  // Tampilkan konfirmasi di halaman berikutnya, lalu kembali ke Daftar Pengajuan.
+  // redirect() harus di luar try/catch karena bekerja dengan melempar error khusus.
+  await setPesanKilat(
+    `Keputusan "${LABEL_KEPUTUSAN[jenis].label}" untuk Judul ${judulDiputuskan.urutan} (${judulDiputuskan.namaMahasiswa}) tersimpan.`,
+  );
+  redirect("/pengajuan");
 }
 
 export async function simpanKoreksiSyarat(pengajuanId: string, data: FormData) {

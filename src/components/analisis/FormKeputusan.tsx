@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { CircleCheck, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
 import { simpanKeputusan, type StateKeputusan } from "@/app/(dashboard)/analisis/[id]/actions";
 import { useToastHasil } from "@/components/ui/Toast";
@@ -107,12 +107,6 @@ export default function FormKeputusan({ pengajuanId, keputusan, catatan, alasanT
 
       {state.status === "gagal" && state.pesan && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
-          {state.pesan}
-        </p>
-      )}
-      {state.status === "berhasil" && !menyimpan && (
-        <p role="status" className="flex items-center gap-2 text-sm text-green-800">
-          <CircleCheck className="size-4" aria-hidden="true" />
           {state.pesan}
         </p>
       )}
