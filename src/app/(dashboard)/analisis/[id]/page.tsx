@@ -678,13 +678,6 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
       {(p.statusAnalisis === "MENUNGGU" || p.statusAnalisis === "DIPROSES") && <MuatUlangOtomatis />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
-          <JejakPenalaran
-            pengajuanId={id}
-            jejak={jejak}
-            selesai={p.statusAnalisis === "SELESAI"}
-            arsip={p.arsip}
-            bolehJalankan={punyaIzin(pengguna.peran, "pengajuan:ubah")}
-          />
           <KartuRiwayat
             duplikasi={duplikasi}
             jumlahRepository={jumlahRepository}
@@ -695,6 +688,14 @@ async function DetailPengajuan({ params }: { params: Promise<{ id: string }> }) 
           </Suspense>
           <KartuRubrikProdi p={p} peminatan={peminatan} duplikasi={duplikasi} />
           <SkorKriteria p={p} />
+          {/* Jejak penalaran paling bawah supaya hasil analisis terbaca lebih dulu. */}
+          <JejakPenalaran
+            pengajuanId={id}
+            jejak={jejak}
+            selesai={p.statusAnalisis === "SELESAI"}
+            arsip={p.arsip}
+            bolehJalankan={punyaIzin(pengguna.peran, "pengajuan:ubah")}
+          />
         </div>
         <div className="flex flex-col gap-6">
           <HasilRingkas p={p} peminatan={peminatan} duplikasi={duplikasi} akhir={jejak} />
