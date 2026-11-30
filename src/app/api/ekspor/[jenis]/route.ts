@@ -6,9 +6,10 @@ import { periksaIzin } from "@/server/auth/sesi";
 import { ambilDaftarPengajuan, type BarisPengajuan } from "@/server/daftar/pengajuan";
 import { ambilDaftarAkademik, ambilDaftarJudul, labelPeriode } from "@/server/daftar/referensi";
 import { prisma } from "@/server/db/client";
-import { responsEkspor, type KolomEkspor } from "@/server/ekspor";
+import { kolomNomor, responsEkspor, type KolomEkspor } from "@/server/ekspor";
 
 const KOLOM_PENGAJUAN: KolomEkspor<BarisPengajuan>[] = [
+  kolomNomor(),
   { judul: "Tanggal diajukan", nilai: (b) => formatTanggalPendek.format(b.dibuatPada), lebar: 16 },
   { judul: "Nama mahasiswa", nilai: (b) => b.namaMahasiswa, lebar: 26 },
   { judul: "NIM", nilai: (b) => b.nim, lebar: 14 },
@@ -43,9 +44,10 @@ export async function GET(request: Request, { params }: RouteContext<"/api/ekspo
     const akses = await periksaIzin("judul:kelola");
     if (!akses.ok) return NextResponse.json({ pesan: akses.pesan }, { status: akses.status });
     const { daftar } = await ambilDaftarJudul(p, { semua: true });
-    // Kolom sama dengan templat impor, sehingga file ini bisa diimpor ulang.
+    // Kolom sama dengan templat impor (kolom "no" diabaikan saat impor), sehingga file ini bisa diimpor ulang.
     return responsEkspor({
       kolom: [
+        kolomNomor("no"),
         { judul: "judul", nilai: (b) => b.judul, lebar: 80 },
         { judul: "peminatan", nilai: (b) => b.peminatan, lebar: 28 },
         { judul: "status", nilai: (b) => b.status, lebar: 14 },
@@ -69,6 +71,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/ekspo
     const { daftar } = await ambilDaftarAkademik(periode.id, p, { semua: true });
     return responsEkspor({
       kolom: [
+        kolomNomor("no"),
         { judul: "nomor_bp", nilai: (b) => b.nomorBp, lebar: 14 },
         { judul: "nama", nilai: (b) => b.nama, lebar: 26 },
         { judul: "sks_total", nilai: (b) => b.sksTotal, lebar: 10 },

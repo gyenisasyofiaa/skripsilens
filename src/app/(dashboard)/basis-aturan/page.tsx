@@ -67,6 +67,8 @@ function TabelAturan({
 }) {
   const opsi = fakta.map((f) => ({ kode: f.kode, jenis: f.jenis, deskripsi: deskripsi.get(f.kode) ?? f.deskripsi }));
   const tahap = (a: AturanBasis) => (fakta.find((f) => f.kode === a.konsekuen)?.jenis === "TUJUAN" ? 2 : 1);
+  // Nomor urut berlanjut dari Tahap 1 ke Tahap 2, sesuai urutan tampil.
+  const nomor = new Map([1, 2].flatMap((t) => aturan.filter((a) => tahap(a) === t)).map((a, i) => [a.id, i + 1]));
 
   return (
     <div className="flex flex-col gap-5">
@@ -80,6 +82,7 @@ function TabelAturan({
               .filter((a) => tahap(a) === t)
               .map((a) => (
                 <li key={a.id} className={`flex items-start gap-2 px-3 py-2.5 ${a.aktif ? "" : "bg-neutral-50 opacity-60"}`}>
+                  <span className="w-6 shrink-0 pt-0.5 text-right text-xs text-neutral-500 tabular-nums">{nomor.get(a.id)}.</span>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-1 text-xs">
                       <Kode kode={a.kode} />

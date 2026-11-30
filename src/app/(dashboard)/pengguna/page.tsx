@@ -56,8 +56,9 @@ async function DaftarPengguna({ searchParams }: { searchParams: PageProps<"/peng
   return (
     <div className="flex flex-col gap-4">
       <ul className="flex flex-col divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white">
-        {daftar.map((u) => (
+        {daftar.map((u, i) => (
           <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:flex-nowrap">
+            <span className="w-6 shrink-0 text-right text-sm text-neutral-500 tabular-nums">{lewati + i + 1}.</span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-neutral-900">
                 {u.nama}

@@ -130,7 +130,7 @@ async function IsiDataAkademik({ searchParams }: { searchParams: PageProps<"/dat
             <table className="w-full min-w-[720px] text-left text-[13px]">
               <thead className="border-b border-neutral-200 text-xs text-neutral-600">
                 <tr>
-                  {["Nomor BP", "Nama", "SKS", "SKS peminatan", "KP", "KRS", "MK lulus", ""].map((k) => (
+                  {["No", "Nomor BP", "Nama", "SKS", "SKS peminatan", "KP", "KRS", "MK lulus", ""].map((k) => (
                     <th key={k} scope="col" className="py-2 pr-3 font-semibold">
                       {k || <span className="sr-only">Aksi</span>}
                     </th>
@@ -138,8 +138,9 @@ async function IsiDataAkademik({ searchParams }: { searchParams: PageProps<"/dat
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {daftar.map((d) => (
+                {daftar.map((d, i) => (
                   <tr key={d.id}>
+                    <td className="w-10 py-2 pr-3 text-neutral-500 tabular-nums">{(halaman - 1) * per + i + 1}</td>
                     <td className="py-2 pr-3 font-medium">{d.nomorBp}</td>
                     <td className="py-2 pr-3">{d.nama ?? "—"}</td>
                     <td className="py-2 pr-3">{d.sksTotal}</td>

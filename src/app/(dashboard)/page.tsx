@@ -38,7 +38,7 @@ const LANGKAH_PANDUAN = [
   },
 ];
 
-const KOLOM_TABEL = ["Mahasiswa", "Judul", "Sinkron judul–isi", "Rekomendasi akhir", "Keputusan"];
+const KOLOM_TABEL = ["No", "Mahasiswa", "Judul", "Sinkron judul–isi", "Rekomendasi akhir", "Keputusan"];
 
 function TandaDuplikat() {
   return (
@@ -170,11 +170,12 @@ async function DaftarTerbaru() {
   return (
     <>
       <ul className="flex flex-col gap-3 md:hidden">
-        {daftar.map((p) => (
+        {daftar.map((p, i) => (
           <li key={p.id} className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <Link href={`/analisis/${p.id}`} className="text-sm font-semibold text-neutral-900 hover:text-brand">
+                  <span className="font-normal text-neutral-500 tabular-nums">{i + 1}. </span>
                   {p.namaMahasiswa}
                 </Link>
                 <p className="text-xs text-neutral-600">{p.nim}</p>
@@ -209,7 +210,7 @@ async function DaftarTerbaru() {
                 <th
                   key={kolom}
                   scope="col"
-                  className="border-b border-neutral-200 px-4 py-3 text-xs font-semibold text-neutral-600"
+                  className={`border-b border-neutral-200 py-3 text-xs font-semibold text-neutral-600 ${kolom === "No" ? "w-12 pr-0 pl-4" : "px-4"}`}
                 >
                   {kolom}
                 </th>
@@ -217,8 +218,9 @@ async function DaftarTerbaru() {
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
-            {daftar.map((p) => (
+            {daftar.map((p, i) => (
               <tr key={p.id}>
+                <td className="py-3.5 pr-0 pl-4 align-top text-neutral-500 tabular-nums">{i + 1}</td>
                 <td className="px-4 py-3.5 align-top">
                   <Link href={`/analisis/${p.id}`} className="font-semibold text-neutral-900 hover:text-brand">
                     {p.namaMahasiswa}
