@@ -111,21 +111,41 @@ function token(teks: string) {
     .filter((t) => t.length > 1 && !STOPWORDS.has(t));
 }
 
-function mengandung(teksNormal: string, kunci: string) {
+type PolaKunci = { normal: string; regex: RegExp } | null;
+
+/**
+ * Pola regex per kata kunci, dibuat sekali lalu dipakai ulang. Tanpa cache ini, cek duplikasi
+ * membuat ulang ratusan regex untuk setiap judul pembanding (ratusan ms per halaman).
+ */
+const CACHE_POLA = new Map<string, PolaKunci>();
+const MAKS_CACHE_POLA = 5000;
+
+function polaKunci(kunci: string): PolaKunci {
+  let pola = CACHE_POLA.get(kunci);
+  if (pola !== undefined) return pola;
   const k = normalisasiJudul(kunci);
-  if (!k) return false;
   const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?:^|[^\\p{L}\\d])${escaped}(?:$|[^\\p{L}\\d])`, "u").test(teksNormal);
+  pola = k ? { normal: k, regex: new RegExp(`(?:^|[^\\p{L}\\d])${escaped}(?:$|[^\\p{L}\\d])`, "u") } : null;
+  if (CACHE_POLA.size >= MAKS_CACHE_POLA) CACHE_POLA.clear();
+  CACHE_POLA.set(kunci, pola);
+  return pola;
+}
+
+function mengandung(teksNormal: string, kunci: string) {
+  const pola = polaKunci(kunci);
+  // includes() jauh lebih murah daripada regex dan menyaring hampir semua kata kunci yang tidak ada.
+  return pola !== null && teksNormal.includes(pola.normal) && pola.regex.test(teksNormal);
 }
 
 /** Kata kunci yang cocok, tanpa kata kunci yang sudah tercakup kata kunci lain yang lebih panjang ("fuzzy" ⊂ "fuzzy c-means"). */
 function cocokkan(teksNormal: string, daftar: string[], semuaKunci: string[]) {
-  const cocokSemua = semuaKunci.filter((k) => mengandung(teksNormal, k)).map(normalisasiJudul);
+  const cocok = new Set(semuaKunci.filter((k) => mengandung(teksNormal, k)));
+  const cocokSemua = [...cocok].map((k) => polaKunci(k)!.normal);
   return [
     ...new Set(
       daftar
-        .filter((k) => mengandung(teksNormal, k))
-        .map(normalisasiJudul)
+        .filter((k) => cocok.has(k) || mengandung(teksNormal, k))
+        .map((k) => polaKunci(k)!.normal)
         .filter((k) => !cocokSemua.some((lain) => lain !== k && lain.includes(k))),
     ),
   ];
@@ -196,6 +216,29 @@ export type AmbangDuplikasi = { identik: number; sangatMirip: number; sangatMiri
 export const AMBANG_DUPLIKASI_BAWAAN: AmbangDuplikasi = { identik: 0.8, sangatMirip: 0.5, sangatMiripMetodeSama: 0.35 };
 const AMBANG_SERUPA = 0.25;
 
+type AnalisisPembanding = { tokenLain: string[]; metodeLain: string[]; objekLain: string | null; tokenObjekLain: string[] };
+
+/**
+ * Hasil olah satu judul pembanding (token, metode, objek) disimpan lintas permintaan. Judul
+ * terdahulu jarang berubah, jadi tiap halaman cukup menghitung jaccard tanpa mengolah ulang
+ * ratusan judul. Kunci cache memuat kata kunci peminatan, sehingga cache otomatis tidak dipakai
+ * bila kata kunci diubah di Pengaturan.
+ */
+let cachePembanding: { kunciPeminatan: string; judul: Map<string, AnalisisPembanding> } | null = null;
+const MAKS_CACHE_PEMBANDING = 20000;
+
+function analisisPembanding(judul: string, peminatan: PeminatanAcuan[], kunciPeminatan: string): AnalisisPembanding {
+  if (cachePembanding?.kunciPeminatan !== kunciPeminatan || cachePembanding.judul.size >= MAKS_CACHE_PEMBANDING) {
+    cachePembanding = { kunciPeminatan, judul: new Map() };
+  }
+  let hasil = cachePembanding.judul.get(judul);
+  if (hasil) return hasil;
+  const objekLain = judul.match(POLA_OBJEK)?.[1]?.trim() ?? null;
+  hasil = { tokenLain: token(judul), metodeLain: kataKunciMetode(judul, peminatan), objekLain, tokenObjekLain: token(objekLain ?? "") };
+  cachePembanding.judul.set(judul, hasil);
+  return hasil;
+}
+
 /**
  * Membandingkan judul dengan judul terdahulu dan mengembalikan yang paling mirip.
  * IDENTIK: metode dan objek sama, atau kemiripan kata ≥ ambang identik (bawaan 80%).
@@ -215,24 +258,19 @@ export function cekDuplikasi(
   const objek = judul.match(POLA_OBJEK)?.[1]?.trim() ?? null;
   const objekJudul = token(objek ?? "");
 
+  const kunciPeminatan = peminatan.map((p) => p.kataKunci.join("\u0001")).join("\u0002");
   const hasil: HasilDuplikasi[] = [];
   for (const p of pembanding) {
-    const tokenLain = token(p.judul);
+    const { tokenLain, metodeLain, objekLain, tokenObjekLain } = analisisPembanding(p.judul, peminatan, kunciPeminatan);
     const kemiripan = jaccard(tokenJudul, tokenLain);
-    const metodeLain = kataKunciMetode(p.judul, peminatan);
     const metodeBersama = metodeJudul.filter((m) => metodeLain.includes(m));
-    const objekLain = p.judul.match(POLA_OBJEK)?.[1]?.trim() ?? null;
     // Objek sama jika frasanya mirip, atau hampir semua kata objek judul baru ada di judul lama.
-    const objekSama =
+    const hitungObjekSama = () =>
       objekJudul.length > 0 &&
-      (jaccard(objekJudul, token(objekLain ?? "")) >= 0.6 ||
+      (jaccard(objekJudul, tokenObjekLain) >= 0.6 ||
         objekJudul.filter((t) => tokenLain.includes(t)).length / objekJudul.length >= 0.8);
-    const kataBersama = [
-      ...new Set(
-        tokenJudul.filter((t) => tokenLain.includes(t) && !kataMetode.has(t) && !metodeJudul.some((m) => m.includes(t))),
-      ),
-    ];
-    const identik = (metodeBersama.length > 0 && objekSama) || kemiripan >= ambang.identik;
+    const objekSamaAwal = metodeBersama.length > 0 ? hitungObjekSama() : null;
+    const identik = Boolean(objekSamaAwal) || kemiripan >= ambang.identik;
     const tingkat: TingkatKemiripan | null = identik
       ? "IDENTIK"
       : kemiripan >= ambang.sangatMirip || (metodeBersama.length > 0 && kemiripan >= ambang.sangatMiripMetodeSama)
@@ -241,6 +279,12 @@ export function cekDuplikasi(
           ? "SERUPA"
           : null;
     if (!tingkat) continue;
+    const objekSama = objekSamaAwal ?? hitungObjekSama();
+    const kataBersama = [
+      ...new Set(
+        tokenJudul.filter((t) => tokenLain.includes(t) && !kataMetode.has(t) && !metodeJudul.some((m) => m.includes(t))),
+      ),
+    ];
     hasil.push({ ...p, kemiripan: Math.round(kemiripan * 100), metodeBersama, objekSama, objek, objekLain, kataBersama, identik, tingkat });
   }
 
