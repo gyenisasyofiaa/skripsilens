@@ -1,5 +1,7 @@
 /** Utilitas bersama untuk halaman daftar: pencarian, filter, urutan, dan pembagian halaman lewat URL. */
 
+import type { HasilPakar } from "@/lib/pakar/bawaan";
+
 export type ParamDaftar = Record<string, string | undefined>;
 
 export const PILIHAN_PER_HALAMAN = [10, 20, 50] as const;
@@ -36,4 +38,21 @@ export function buatHref(dasar: string, param: ParamDaftar, ubah: ParamDaftar = 
   for (const [k, v] of Object.entries({ ...param, ...ubah })) if (v) q.set(k, v);
   const s = q.toString();
   return s ? `${dasar}?${s}` : dasar;
+}
+
+/**
+ * Filter rekomendasi akhir sistem pakar. Nilai gabungan PERLU_REVISI_DITOLAK dipakai kartu
+ * "Perlu revisi / ditolak" di Beranda.
+ */
+export const FILTER_REKOMENDASI = {
+  DITERIMA: { label: "Diterima", hasil: ["DITERIMA"] },
+  PERLU_REVISI: { label: "Perlu revisi", hasil: ["PERLU_REVISI"] },
+  DITOLAK: { label: "Ditolak", hasil: ["DITOLAK"] },
+  PERLU_REVISI_DITOLAK: { label: "Perlu revisi atau ditolak", hasil: ["PERLU_REVISI", "DITOLAK"] },
+} as const satisfies Record<string, { label: string; hasil: readonly HasilPakar[] }>;
+
+/** Hasil pakar yang dicari dari parameter `rekomendasi`; undefined bila kosong atau tidak dikenal. */
+export function bacaFilterRekomendasi(nilai: string | undefined): HasilPakar[] | undefined {
+  const kunci = pilihDari(nilai, Object.keys(FILTER_REKOMENDASI) as (keyof typeof FILTER_REKOMENDASI)[]);
+  return kunci ? [...FILTER_REKOMENDASI[kunci].hasil] : undefined;
 }

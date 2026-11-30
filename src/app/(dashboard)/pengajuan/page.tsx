@@ -12,7 +12,7 @@ import Dialog from "@/components/ui/Dialog";
 import KeadaanKosong from "@/components/ui/KeadaanKosong";
 import TombolHapus from "@/components/ui/TombolHapus";
 import { bolehDihapus, bolehDiubah, labelPutaran } from "@/lib/aturan-pengajuan";
-import { rapikanParam } from "@/lib/daftar";
+import { FILTER_REKOMENDASI, rapikanParam } from "@/lib/daftar";
 import { punyaIzin } from "@/lib/izin";
 import { LABEL_KEPUTUSAN, LABEL_STATUS_ANALISIS, formatTanggalPendek } from "@/lib/label";
 import { wajibIzin } from "@/server/auth/sesi";
@@ -262,11 +262,16 @@ export default function DaftarPengajuanPage({ searchParams }: PageProps<"/pengaj
       <section aria-label="Pencarian dan filter" className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-4">
         <Suspense fallback={<div className="h-28" />}>
           <KotakCari placeholder="Cari nama, NIM, judul, atau pembimbing" />
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <PilihFilter
               nama="keputusan"
               label="Status pengajuan"
               opsi={Object.entries(LABEL_KEPUTUSAN).map(([nilai, { label }]) => ({ nilai, label }))}
+            />
+            <PilihFilter
+              nama="rekomendasi"
+              label="Rekomendasi sistem"
+              opsi={Object.entries(FILTER_REKOMENDASI).map(([nilai, { label }]) => ({ nilai, label }))}
             />
             <PilihTanggal nama="dari" label="Diajukan dari" />
             <PilihTanggal nama="sampai" label="Sampai" />
