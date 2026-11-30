@@ -473,7 +473,12 @@ function KartuSyarat({ id, checklist, bolehUbah }: { id: string; checklist: Data
           {checklist.adaDataAkademik ? "" : " · Nomor BP tidak ada di data impor, isi manual."}
         </p>
       </div>
-      <ChecklistSyarat pengajuanId={id} butir={checklist.butir} bolehUbah={bolehUbah} />
+      <ChecklistSyarat
+        pengajuanId={id}
+        butir={checklist.butir}
+        bolehUbah={bolehUbah}
+        adaDataAkademik={checklist.adaDataAkademik}
+      />
     </Kartu>
   );
 }

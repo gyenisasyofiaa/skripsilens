@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/db/client";
 
 export type SumberSyarat = "DATA" | "MANUAL" | "TIDAK_ADA_DATA";
@@ -115,4 +116,28 @@ export async function hitungChecklistSyarat(pengajuanId: string): Promise<Checkl
     butir,
     lengkap: butir.every((b) => b.terpenuhi),
   };
+}
+
+/**
+ * Menghapus koreksi manual Kaprodi untuk mahasiswa yang data akademiknya baru masuk ke periode ini,
+ * supaya checklist syaratnya langsung mengikuti data impor. Koreksi untuk mahasiswa yang datanya
+ * sudah ada sebelumnya dibiarkan (koreksi itu sengaja menimpa data).
+ */
+export async function hapusKoreksiMahasiswaBaru(pengaturanId: string, nomorBpBaru: string[]) {
+  if (nomorBpBaru.length === 0) return 0;
+  const periode = await prisma.pengaturanSyarat.findUnique({ where: { id: pengaturanId }, select: { aktif: true } });
+  if (!periode) return 0;
+  // Judul tanpa periode memakai periode aktif (lihat hitungChecklistSyarat).
+  const judulPeriode: Prisma.PengajuanWhereInput[] = [{ pengaturanId }];
+  if (periode.aktif) judulPeriode.push({ pengaturanId: null });
+  const ajuan = await prisma.pengajuan.findMany({
+    where: { nim: { in: nomorBpBaru }, OR: judulPeriode },
+    select: { ajuanId: true },
+    distinct: ["ajuanId"],
+  });
+  if (ajuan.length === 0) return 0;
+  const { count } = await prisma.koreksiSyarat.deleteMany({
+    where: { pengajuan: { ajuanId: { in: ajuan.map((a) => a.ajuanId) } } },
+  });
+  return count;
 }
