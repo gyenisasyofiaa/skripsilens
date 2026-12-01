@@ -1,26 +1,26 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import { ApiError } from "@google/genai";
 import { KRITERIA, LABEL_BAGIAN } from "@/lib/kriteria";
 import { prisma } from "@/server/db/client";
 import { jalankanInferensiBanyak } from "@/server/pakar";
-import { PenilaianGagalError, nilaiDenganClaude } from "./claude";
+import { PenilaianGagalError, nilaiDenganGemini } from "./gemini";
 import { nilaiDemo } from "./demo";
 import { hitungHasil } from "./hitung";
 import { PROMPT_VERSI } from "./prompt";
 
 function pesanUntukPengguna(error: unknown) {
   if (error instanceof PenilaianGagalError) return error.message;
-  if (error instanceof Anthropic.AuthenticationError) {
-    return "Kunci API Anthropic belum diatur atau tidak valid.";
-  }
-  if (error instanceof Anthropic.RateLimitError) {
-    return "Batas permintaan ke layanan AI tercapai. Coba analisis ulang beberapa saat lagi.";
-  }
-  if (error instanceof Anthropic.APIConnectionError) {
-    return "Tidak dapat terhubung ke layanan AI. Periksa koneksi server.";
-  }
-  if (error instanceof Anthropic.APIError) {
+  if (error instanceof ApiError) {
+    if (error.status === 401 || error.status === 403 || /API_KEY_INVALID|API key not valid/i.test(error.message)) {
+      return "Kunci API Gemini belum diatur atau tidak valid.";
+    }
+    if (error.status === 429) {
+      return "Batas permintaan ke layanan AI tercapai. Coba analisis ulang beberapa saat lagi.";
+    }
     return `Layanan AI mengembalikan galat (status ${error.status ?? "tidak diketahui"}).`;
+  }
+  if (error instanceof TypeError && /fetch failed/i.test(error.message)) {
+    return "Tidak dapat terhubung ke layanan AI. Periksa koneksi server.";
   }
   return "Terjadi kesalahan saat menganalisis dokumen.";
 }
@@ -50,8 +50,8 @@ export async function jalankanPenilaian(pengajuanId: string) {
     }
 
     // Mode demo: tanpa kunci API, skor dihitung dari kemunculan kata kunci judul.
-    const { penilaian, modelVersi } = process.env.ANTHROPIC_API_KEY
-      ? await nilaiDenganClaude(pengajuan.judul, pengajuan.bagianDokumen, kriteriaDinilai)
+    const { penilaian, modelVersi } = process.env.GEMINI_API_KEY
+      ? await nilaiDenganGemini(pengajuan.judul, pengajuan.bagianDokumen, kriteriaDinilai)
       : nilaiDemo(pengajuan.judul, pengajuan.bagianDokumen, kriteriaDinilai);
     const perKode = new Map(penilaian.map((p) => [p.kode, p]));
 

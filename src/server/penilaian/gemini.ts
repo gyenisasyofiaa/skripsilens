@@ -1,12 +1,12 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content } from "@google/genai";
 import type { KodeBagian } from "@/generated/prisma/enums";
 import type { Kriteria, KodeKriteria } from "@/lib/kriteria";
 import { cekKutipan } from "./kutipan";
 import { NAMA_TOOL, SYSTEM_PROMPT, buatPesanPengguna, buatTool } from "./prompt";
 
-export const MODEL = "claude-sonnet-5-5";
-const BETA_FALLBACK = "server-side-fallback-2026-07-01";
+/** Bisa diganti lewat GEMINI_MODEL di .env.local. */
+export const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const MAKS_PERCOBAAN = 3;
 const MAKS_KUTIPAN = 3;
 
@@ -108,77 +108,89 @@ function periksaInput(
   };
 }
 
-let klien: Anthropic | undefined;
+let klien: GoogleGenAI | undefined;
 
 function ambilKlien() {
-  klien ??= new Anthropic();
+  klien ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   return klien;
 }
 
-export async function nilaiDenganClaude(
+const ALASAN_DIBLOKIR = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]);
+
+export async function nilaiDenganGemini(
   judul: string,
   bagian: { kode: KodeBagian; isi: string }[],
   kriteriaDinilai: Kriteria[],
 ): Promise<HasilPenilaianModel> {
-  const client = ambilKlien();
+  const ai = ambilKlien();
   const isiBagian = new Map(bagian.map((b) => [b.kode, b.isi]));
   const tool = buatTool(kriteriaDinilai);
-  const messages: Anthropic.Beta.BetaMessageParam[] = [
-    { role: "user", content: buatPesanPengguna(judul, bagian, kriteriaDinilai) },
+  const contents: Content[] = [
+    { role: "user", parts: [{ text: buatPesanPengguna(judul, bagian, kriteriaDinilai) }] },
   ];
 
   for (let percobaan = 1; percobaan <= MAKS_PERCOBAAN; percobaan++) {
-    const response = await client.beta.messages.create({
+    const response = await ai.models.generateContent({
       model: MODEL,
-      max_tokens: 16000,
-      betas: [BETA_FALLBACK],
-      fallbacks: "default",
-      output_config: { effort: "medium" },
-      cache_control: { type: "ephemeral" },
-      system: SYSTEM_PROMPT,
-      tools: [tool],
-      tool_choice: { type: "auto", disable_parallel_tool_use: true },
-      messages,
+      contents,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        maxOutputTokens: 16000,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+        tools: [{ functionDeclarations: [tool] }],
+        toolConfig: {
+          functionCallingConfig: { mode: FunctionCallingConfigMode.ANY, allowedFunctionNames: [NAMA_TOOL] },
+        },
+      },
     });
 
-    if (response.stop_reason === "refusal") {
-      const kategori = response.stop_details?.category;
+    const blokir = response.promptFeedback?.blockReason;
+    const kandidat = response.candidates?.[0];
+    const alasan = kandidat?.finishReason;
+    if (blokir || (alasan && ALASAN_DIBLOKIR.has(alasan))) {
       throw new PenilaianGagalError(
-        `Model menolak menilai dokumen ini${kategori ? ` (kategori: ${kategori})` : ""}. Tinjau dokumen secara manual.`,
+        `Model menolak menilai dokumen ini (kategori: ${blokir ?? alasan}). Tinjau dokumen secara manual.`,
       );
     }
-    if (response.stop_reason === "max_tokens") {
+    if (alasan === "MAX_TOKENS") {
       throw new PenilaianGagalError("Respons model terpotong sebelum penilaian selesai.");
     }
 
-    messages.push({ role: "assistant", content: response.content });
+    // Simpan giliran model apa adanya (termasuk thought signature) agar percakapan bisa dilanjutkan.
+    if (kandidat?.content) contents.push(kandidat.content);
+    const modelVersi = response.modelVersion ?? MODEL;
 
-    const toolUse = response.content.find(
-      (block): block is Anthropic.Beta.BetaToolUseBlock =>
-        block.type === "tool_use" && block.name === NAMA_TOOL,
-    );
+    const panggilan = response.functionCalls?.find((f) => f.name === NAMA_TOOL);
 
-    if (!toolUse) {
-      messages.push({
+    if (!panggilan) {
+      contents.push({
         role: "user",
-        content: `Panggil tool ${NAMA_TOOL} untuk menyimpan penilaian Anda.`,
+        parts: [{ text: `Panggil tool ${NAMA_TOOL} untuk menyimpan penilaian Anda.` }],
       });
       continue;
     }
 
-    const hasil = periksaInput(toolUse.input, kriteriaDinilai, isiBagian);
+    const hasil = periksaInput(panggilan.args, kriteriaDinilai, isiBagian);
     if (hasil.ok) {
-      return { penilaian: hasil.penilaian, modelVersi: response.model };
+      return { penilaian: hasil.penilaian, modelVersi };
     }
 
     if (percobaan === MAKS_PERCOBAAN && hasil.parsial) {
       // Struktur sudah benar; kutipan yang tetap tidak ditemukan dibuang.
-      return { penilaian: hasil.parsial, modelVersi: response.model };
+      return { penilaian: hasil.parsial, modelVersi };
     }
 
-    messages.push({
+    contents.push({
       role: "user",
-      content: [{ type: "tool_result", tool_use_id: toolUse.id, is_error: true, content: hasil.pesan }],
+      parts: [
+        {
+          functionResponse: {
+            id: panggilan.id,
+            name: NAMA_TOOL,
+            response: { error: hasil.pesan },
+          },
+        },
+      ],
     });
   }
 
