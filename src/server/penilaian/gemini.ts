@@ -111,7 +111,11 @@ function periksaInput(
 let klien: GoogleGenAI | undefined;
 
 function ambilKlien() {
-  klien ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  klien ??= new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+    // Ulangi otomatis bila server sibuk (503), kena batas sementara (429), atau galat 5xx lain.
+    httpOptions: { retryOptions: { attempts: 4, initialDelay: 2, maxDelay: 20 } },
+  });
   return klien;
 }
 
