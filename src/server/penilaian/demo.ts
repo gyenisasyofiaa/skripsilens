@@ -2,7 +2,7 @@ import "server-only";
 import type { KodeBagian } from "@/generated/prisma/enums";
 import { LABEL_BAGIAN, type Kriteria } from "@/lib/kriteria";
 import { normalisasiJudul } from "@/lib/rubrik-prodi";
-import type { HasilPenilaianModel, PenilaianKriteria } from "./claude";
+import type { HasilPenilaianModel, PenilaianKriteria } from "./gemini";
 
 export const MODEL_DEMO = "demo-heuristik";
 
@@ -24,7 +24,7 @@ function kalimat(teks: string) {
 }
 
 /**
- * Penilaian tiruan tanpa AI untuk demo saat ANTHROPIC_API_KEY belum diatur.
+ * Penilaian tiruan tanpa AI untuk demo saat GEMINI_API_KEY belum diatur.
  * Skor = proporsi kata penting judul yang muncul di bagian yang dinilai.
  * Hasilnya kasar dan hanya untuk mencoba alur aplikasi.
  */

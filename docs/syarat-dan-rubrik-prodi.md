@@ -10,9 +10,16 @@ npm run db:seed             # membuat periode contoh 2026/2027 Ganjil jika belum
 npm run dev
 ```
 
-Tanpa `ANTHROPIC_API_KEY` di `.env.local`, penilaian berjalan dalam **mode demo**
+Tanpa `GEMINI_API_KEY` di `.env.local`, penilaian berjalan dalam **mode demo**
 (`modelVersi = demo-heuristik`): skor dihitung dari kemunculan kata kunci judul di tiap subbab.
-Isi kunci API untuk penilaian sungguhan dengan Claude.
+Isi kunci API untuk penilaian sungguhan dengan Google Gemini. Kunci dibuat gratis di
+[Google AI Studio](https://aistudio.google.com/apikey). Model bawaan `gemini-3.8-flash`; ganti lewat
+`GEMINI_MODEL` bila perlu.
+
+```
+GEMINI_API_KEY=isi-kunci-dari-ai-studio
+# GEMINI_MODEL=gemini-3.5-flash-lite
+```
 
 ## Alur
 
