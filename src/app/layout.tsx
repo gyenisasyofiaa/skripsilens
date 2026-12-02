@@ -12,8 +12,8 @@ const jakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "JudulAI — Asisten AI Kelayakan Judul Skripsi",
-    template: "%s | JudulAI",
+    default: "SkripsiLens — Asisten AI Kelayakan Judul Skripsi",
+    template: "%s | SkripsiLens",
   },
   description:
     "Asisten AI internal untuk membantu Kaprodi menilai keselarasan judul skripsi dengan isi Bab 1.",
