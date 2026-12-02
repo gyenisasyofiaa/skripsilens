@@ -3,6 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { randomBytes, scrypt } from "node:crypto";
 import { promisify } from "node:util";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { opsiKoneksi } from "../src/server/db/koneksi";
 import type { StatusRekomendasi } from "../src/types/analisis";
 import { csvKeObjek } from "../src/lib/csv";
 import { PEMINATAN_DEFAULT, SYARAT_CONTOH } from "../src/lib/peminatan-default";
@@ -251,7 +252,7 @@ async function main() {
     throw new Error("DATABASE_URL belum diisi di file .env.local");
   }
 
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  const prisma = new PrismaClient({ adapter: new PrismaPg(opsiKoneksi(connectionString, process.env.DATABASE_SSL_CA)) });
 
   try {
     const manifest: ItemManifest[] = JSON.parse(

@@ -8,8 +8,7 @@ import { FileText, LoaderCircle, Plus, Sparkles, Trash2, Upload, X } from "lucid
 import RiwayatSerupa from "@/components/analisis/RiwayatSerupa";
 import type { HasilDuplikasi } from "@/lib/rubrik-prodi";
 import Tooltip from "@/components/ui/Tooltip";
-
-const MAKS_UKURAN = 10 * 1024 * 1024;
+import { LABEL_MAKS_PDF, MAKS_TOTAL_UNGGAH, MAKS_UKURAN_PDF } from "@/lib/batas-unggah";
 
 type GalatIdentitas = Partial<Record<"nama" | "nim", string>>;
 
@@ -40,7 +39,7 @@ function slotAwal(maksJudul: number, revisi?: ModeRevisi): Slot[] {
 
 function cekBerkas(file: File): string | null {
   if (!file.name.toLowerCase().endsWith(".pdf")) return "Format file harus PDF.";
-  if (file.size > MAKS_UKURAN) return "Ukuran file maksimal 10 MB.";
+  if (file.size > MAKS_UKURAN_PDF) return `Ukuran file maksimal ${LABEL_MAKS_PDF}.`;
   return null;
 }
 
@@ -192,7 +191,7 @@ function IsianJudul({
           >
             <Upload className="size-5 text-neutral-700" aria-hidden="true" />
             <span className="text-sm font-semibold text-neutral-900">Klik untuk memilih PDF atau seret ke sini</span>
-            <span className="text-xs text-neutral-600">PDF berteks, maksimal 10 MB</span>
+            <span className="text-xs text-neutral-600">PDF berteks, maksimal {LABEL_MAKS_PDF}</span>
             <input
               id={idBerkas}
               type="file"
@@ -269,6 +268,14 @@ export default function UploadForm({ maksJudul, revisi }: { maksJudul: number; r
     setGalat(galatBaru);
     setSlot(slotDicek);
     if (Object.keys(galatBaru).length > 0 || slotDicek.some((s) => s.galatJudul || s.galatBerkas || !s.berkas)) return;
+
+    const totalUkuran = slotDicek.reduce((n, s) => n + (s.berkas?.size ?? 0), 0);
+    if (totalUkuran > MAKS_TOTAL_UNGGAH) {
+      setPesanGagal(
+        `Total ukuran semua PDF ${formatUkuran(totalUkuran)}, melebihi batas ${LABEL_MAKS_PDF} per pengajuan. Simpan ulang PDF dengan ukuran lebih kecil (misalnya tanpa gambar beresolusi tinggi).`,
+      );
+      return;
+    }
 
     slotDicek.forEach((s, i) => {
       data.set(`judul_${i + 1}`, s.judul.trim());
