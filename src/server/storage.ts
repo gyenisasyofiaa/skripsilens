@@ -15,7 +15,7 @@ export class BerkasTidakValidError extends Error {
 }
 
 export function pathAbsolut(pathRelatif: string) {
-  return path.join(process.cwd(), pathRelatif);
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), pathRelatif);
 }
 
 /** Periksa ukuran dan tanda PDF, lalu kembalikan isinya tanpa menyimpan ke disk. */
