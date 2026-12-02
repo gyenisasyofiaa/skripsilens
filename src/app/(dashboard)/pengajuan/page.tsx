@@ -18,7 +18,7 @@ import { LABEL_KEPUTUSAN, LABEL_STATUS_ANALISIS, formatTanggalPendek } from "@/l
 import { wajibIzin } from "@/server/auth/sesi";
 import { KUNCI_FILTER_AJUAN, URUTAN_AJUAN, ambilDaftarAjuan, type BarisAjuan, type JudulRingkas } from "@/server/daftar/ajuan";
 import { hapusPengajuan } from "./actions";
-import InfoTip from "@/components/ui/InfoTip";
+import Tooltip from "@/components/ui/Tooltip";
 
 export const metadata: Metadata = { title: "Daftar Pengajuan" };
 
@@ -248,9 +248,10 @@ export default function DaftarPengajuanPage({ searchParams }: PageProps<"/pengaj
         <Breadcrumbs item={[{ label: "Daftar Pengajuan" }]} />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1.5">
-            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-              Daftar Pengajuan
-              <InfoTip teks="Satu baris per mahasiswa. Buka pengajuan untuk melihat Judul 1, 2, dan 3 beserta hasil analisisnya." />
+            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+              <Tooltip teks="Satu baris per mahasiswa. Buka pengajuan untuk melihat Judul 1, 2, dan 3 beserta hasil analisisnya.">
+                Daftar Pengajuan
+              </Tooltip>
             </h1>
           </div>
           <Link href="/analisis/baru" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover">

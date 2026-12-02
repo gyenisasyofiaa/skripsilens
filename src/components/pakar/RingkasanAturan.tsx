@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import StatusBadge from "@/components/analisis/StatusBadge";
 import { PRIORITAS_HASIL, type HasilPakar } from "@/lib/pakar/bawaan";
 import { ambilBasisAturan } from "@/server/pakar";
-import InfoTip from "@/components/ui/InfoTip";
+import Tooltip from "@/components/ui/Tooltip";
 
 /**
  * Ringkasan aturan yang langsung menghasilkan kesimpulan (G1–G3), dibaca dari basis aturan di
@@ -18,12 +18,10 @@ export default async function RingkasanAturan() {
   return (
     <section className="flex flex-col gap-3.5 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
       <div className="flex flex-col gap-1">
-        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-neutral-900">
-          Aturan rekomendasi
-          <InfoTip
-            rata="kanan"
-            teks="Sistem pakar forward chaining. Bila beberapa kesimpulan tercapai, dipakai yang prioritasnya tertinggi: DITOLAK > PERLU REVISI > DITERIMA. Bila tidak ada, hasilnya PERLU REVISI (R0)."
-          />
+        <h2 className="text-[15px] font-semibold text-neutral-900">
+          <Tooltip teks="Sistem pakar forward chaining. Bila beberapa kesimpulan tercapai, dipakai yang prioritasnya tertinggi: DITOLAK > PERLU REVISI > DITERIMA. Bila tidak ada, hasilnya PERLU REVISI (R0).">
+            Aturan rekomendasi
+          </Tooltip>
         </h2>
       </div>
       <ul className="flex flex-col gap-4">

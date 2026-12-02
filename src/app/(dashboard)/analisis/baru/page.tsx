@@ -6,7 +6,7 @@ import { ambilBatasPengajuan } from "@/server/ajuan";
 import { wajibIzin } from "@/server/auth/sesi";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { KRITERIA, labelKebutuhan } from "@/lib/kriteria";
-import InfoTip from "@/components/ui/InfoTip";
+import Tooltip from "@/components/ui/Tooltip";
 
 export const metadata: Metadata = {
   title: "Pengajuan Baru",
@@ -23,9 +23,10 @@ export default function AnalisisBaruPage() {
     <div className="flex flex-col gap-7">
       <header className="flex flex-col gap-2">
         <Breadcrumbs item={[{ label: "Daftar Pengajuan", href: "/pengajuan" }, { label: "Pengajuan Baru" }]} />
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Pengajuan Baru
-          <InfoTip teks="Isi data singkat mahasiswa, lalu masukkan 1 sampai 3 judul (batasnya diatur di Pengaturan Syarat). Setiap judul diunggah bersama Bab 1-nya dalam format PDF berteks (bukan hasil scan), berisi Bab 1 lengkap atau minimal bagian Latar Belakang." />
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+          <Tooltip teks="Isi data singkat mahasiswa, lalu masukkan 1 sampai 3 judul (batasnya diatur di Pengaturan Syarat). Setiap judul diunggah bersama Bab 1-nya dalam format PDF berteks (bukan hasil scan), berisi Bab 1 lengkap atau minimal bagian Latar Belakang.">
+            Pengajuan Baru
+          </Tooltip>
         </h1>
       </header>
 
