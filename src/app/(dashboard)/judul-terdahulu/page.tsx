@@ -18,7 +18,7 @@ import { wajibIzin } from "@/server/auth/sesi";
 import { URUTAN_JUDUL, ambilDaftarJudul } from "@/server/daftar/referensi";
 import { ambilPeminatanAktif } from "@/server/syarat";
 import { hapusBab1Terdahulu, hapusJudulTerdahulu, hapusSemuaJudulTerdahulu, imporJudulTerdahulu } from "./actions";
-import InfoTip from "@/components/ui/InfoTip";
+import Tooltip from "@/components/ui/Tooltip";
 
 export const metadata: Metadata = {
   title: "Judul Terdahulu",
@@ -30,10 +30,7 @@ function Kartu({ judul, info, aksi, children }: { judul: string; info?: string; 
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-neutral-900">
-          {judul}
-          {info && <InfoTip teks={info} rata="kanan" />}
-        </h2>
+        <h2 className="text-[15px] font-semibold text-neutral-900">{info ? <Tooltip teks={info}>{judul}</Tooltip> : judul}</h2>
         {aksi}
       </div>
       {children}
@@ -197,9 +194,10 @@ export default function JudulTerdahuluPage({ searchParams }: PageProps<"/judul-t
     <div className="flex flex-col gap-7">
       <header className="flex flex-col gap-2">
         <Breadcrumbs item={[{ label: "Referensi" }, { label: "Judul Terdahulu" }]} />
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          Judul Terdahulu
-          <InfoTip teks="Daftar judul skripsi yang sudah pernah diteliti di prodi. Setiap pengajuan baru dibandingkan dengan daftar ini dan dengan pengajuan lain di SkripsiLens untuk cek duplikasi. Judul yang dilengkapi Bab 1 juga dipakai untuk membandingkan isi Bab 1 proposal baru." />
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+          <Tooltip teks="Daftar judul skripsi yang sudah pernah diteliti di prodi. Setiap pengajuan baru dibandingkan dengan daftar ini dan dengan pengajuan lain di SkripsiLens untuk cek duplikasi. Judul yang dilengkapi Bab 1 juga dipakai untuk membandingkan isi Bab 1 proposal baru.">
+            Judul Terdahulu
+          </Tooltip>
         </h1>
       </header>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

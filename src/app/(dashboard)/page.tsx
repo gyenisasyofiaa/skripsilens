@@ -9,7 +9,7 @@ import { prisma } from "@/server/db/client";
 import { LABEL_SINKRON } from "@/lib/rekomendasi-akhir";
 import { hitungRekomendasiAkhir } from "@/server/pakar/rekomendasi";
 import type { RingkasanPengajuan, StatusKeputusan } from "@/types/analisis";
-import InfoTip from "@/components/ui/InfoTip";
+import Tooltip from "@/components/ui/Tooltip";
 
 export const metadata: Metadata = {
   title: "Beranda",
@@ -326,11 +326,12 @@ export default function BerandaPage() {
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-1.5">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
-          <Suspense fallback="Selamat datang">
-            <Sapaan />
-          </Suspense>
-          <InfoTip teks="Pantau pengajuan judul skripsi dan tinjau rekomendasi sistem sebelum memutuskan." />
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+          <Tooltip teks="Pantau pengajuan judul skripsi dan tinjau rekomendasi sistem sebelum memutuskan.">
+            <Suspense fallback="Selamat datang">
+              <Sapaan />
+            </Suspense>
+          </Tooltip>
         </h1>
       </header>
 
