@@ -41,9 +41,9 @@ const nextConfig: NextConfig = {
   },
   partialPrefetching: true,
   experimental: {
-    // proxy.ts menyalin isi request ke memori, bawaannya hanya 10 MB. Satu pengajuan bisa
-    // berisi 3 PDF x 10 MB, jadi batas dinaikkan agar unggahan besar tidak terpotong.
-    proxyClientMaxBodySize: "35mb",
+    // proxy.ts menyalin isi request ke memori. Total PDF per pengajuan dibatasi 4 MB
+    // (src/lib/batas-unggah.ts), jadi 5 MB cukup untuk PDF beserta isian form.
+    proxyClientMaxBodySize: "5mb",
   },
   turbopack: {
     rules: {
