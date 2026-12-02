@@ -1,5 +1,5 @@
 import "server-only";
-import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content } from "@google/genai";
+import { ApiError, FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content } from "@google/genai";
 import type { KodeBagian } from "@/generated/prisma/enums";
 import type { Kriteria, KodeKriteria } from "@/lib/kriteria";
 import { cekKutipan } from "./kutipan";
@@ -7,6 +7,17 @@ import { NAMA_TOOL, SYSTEM_PROMPT, buatPesanPengguna, buatTool } from "./prompt"
 
 /** Bisa diganti lewat GEMINI_MODEL di .env.local. */
 export const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+
+/**
+ * Model yang dicoba berurutan bila model sebelumnya sibuk (503), kena batas (429), atau galat server.
+ * Bisa diganti lewat GEMINI_MODEL_CADANGAN (dipisah koma) di .env.local.
+ */
+const MODEL_CADANGAN = (process.env.GEMINI_MODEL_CADANGAN ?? "gemini-3.6-flash,gemini-3.5-flash-lite")
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
+const DAFTAR_MODEL = [...new Set([MODEL, ...MODEL_CADANGAN])];
+const STATUS_PINDAH_MODEL = new Set([429, 500, 502, 503, 504]);
 const MAKS_PERCOBAAN = 3;
 const MAKS_KUTIPAN = 3;
 
@@ -113,8 +124,8 @@ let klien: GoogleGenAI | undefined;
 function ambilKlien() {
   klien ??= new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
-    // Ulangi otomatis bila server sibuk (503), kena batas sementara (429), atau galat 5xx lain.
-    httpOptions: { retryOptions: { attempts: 4, initialDelay: 2, maxDelay: 20 } },
+    // Satu kali ulang singkat per model; bila tetap gagal, nilaiDenganGemini pindah ke model cadangan.
+    httpOptions: { retryOptions: { attempts: 2, initialDelay: 1, maxDelay: 5 } },
   });
   return klien;
 }
@@ -122,6 +133,24 @@ function ambilKlien() {
 const ALASAN_DIBLOKIR = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]);
 
 export async function nilaiDenganGemini(
+  judul: string,
+  bagian: { kode: KodeBagian; isi: string }[],
+  kriteriaDinilai: Kriteria[],
+): Promise<HasilPenilaianModel> {
+  for (const [i, model] of DAFTAR_MODEL.entries()) {
+    try {
+      return await nilaiDenganModel(model, judul, bagian, kriteriaDinilai);
+    } catch (error) {
+      const terakhir = i === DAFTAR_MODEL.length - 1;
+      if (terakhir || !(error instanceof ApiError) || !STATUS_PINDAH_MODEL.has(error.status)) throw error;
+      console.warn(`Model ${model} tidak tersedia (status ${error.status}); mencoba ${DAFTAR_MODEL[i + 1]}.`);
+    }
+  }
+  throw new PenilaianGagalError("Tidak ada model Gemini yang dikonfigurasi.");
+}
+
+async function nilaiDenganModel(
+  model: string,
   judul: string,
   bagian: { kode: KodeBagian; isi: string }[],
   kriteriaDinilai: Kriteria[],
@@ -135,7 +164,7 @@ export async function nilaiDenganGemini(
 
   for (let percobaan = 1; percobaan <= MAKS_PERCOBAAN; percobaan++) {
     const response = await ai.models.generateContent({
-      model: MODEL,
+      model,
       contents,
       config: {
         systemInstruction: SYSTEM_PROMPT,
@@ -162,7 +191,7 @@ export async function nilaiDenganGemini(
 
     // Simpan giliran model apa adanya (termasuk thought signature) agar percakapan bisa dilanjutkan.
     if (kandidat?.content) contents.push(kandidat.content);
-    const modelVersi = response.modelVersion ?? MODEL;
+    const modelVersi = response.modelVersion ?? model;
 
     const panggilan = response.functionCalls?.find((f) => f.name === NAMA_TOOL);
 

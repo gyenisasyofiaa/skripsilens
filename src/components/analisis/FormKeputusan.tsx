@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheck, LoaderCircle } from "lucide-react";
 import type { JenisKeputusan } from "@/generated/prisma/enums";
@@ -42,18 +42,34 @@ type FormKeputusanProps = {
 
 export default function FormKeputusan({ pengajuanId, keputusan, catatan, alasanTidakBisaSetuju }: FormKeputusanProps) {
   const [state, aksi, menyimpan] = useActionState(simpanKeputusan.bind(null, pengajuanId), STATE_AWAL);
-  const berhasil = state.status === "berhasil";
+  // Halaman disimpan Next.js saat berpindah menu (Activity), jadi state "berhasil" ikut tersimpan.
+  // State yang sudah ditangani (sudah kembali ke Beranda) dicatat agar dialog dan pengalihan tidak terulang.
+  const [stateDitangani, setStateDitangani] = useState<StateKeputusan | null>(null);
+  const berhasil = state.status === "berhasil" && state !== stateDitangani;
   // Keberhasilan ditampilkan di dialog tengah layar, jadi toast hanya untuk kegagalan.
-  useToastHasil(berhasil ? STATE_AWAL : state);
+  useToastHasil(state.status === "berhasil" ? STATE_AWAL : state);
   const router = useRouter();
   const refKonfirmasi = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (!berhasil) return;
-    refKonfirmasi.current?.showModal();
-    const timer = setTimeout(() => router.push("/"), JEDA_KEMBALI_MS);
-    return () => clearTimeout(timer);
+    const dialog = refKonfirmasi.current;
+    if (!berhasil || !dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const timer = setTimeout(() => {
+      setStateDitangani(state);
+      router.push("/");
+    }, JEDA_KEMBALI_MS);
+    return () => {
+      clearTimeout(timer);
+      dialog.close();
+    };
   }, [berhasil, state, router]);
+
+  function keBeranda() {
+    setStateDitangani(state);
+    refKonfirmasi.current?.close();
+    router.push("/");
+  }
   const keputusanTerpilih = state.nilai?.keputusan ?? keputusan;
   const catatanTerisi = state.nilai?.catatan ?? catatan ?? "";
 
@@ -130,7 +146,7 @@ export default function FormKeputusan({ pengajuanId, keputusan, catatan, alasanT
         aria-labelledby="konfirmasi-keputusan"
         onCancel={(e) => {
           e.preventDefault();
-          router.push("/");
+          keBeranda();
         }}
         className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-neutral-200 bg-white p-6 text-center shadow-xl backdrop:bg-neutral-900/30 backdrop:backdrop-blur-sm"
       >
@@ -141,7 +157,7 @@ export default function FormKeputusan({ pengajuanId, keputusan, catatan, alasanT
         <p className="mt-1 text-sm text-neutral-600">Kembali ke Beranda...</p>
         <button
           type="button"
-          onClick={() => router.push("/")}
+          onClick={keBeranda}
           className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
         >
           Ke Beranda sekarang
