@@ -376,6 +376,10 @@ async function main() {
 
     // Akun awal hanya dibuat jika belum ada akun sama sekali. Segera ganti passwordnya setelah masuk.
     if ((await prisma.pengguna.count()) === 0) {
+      // Password bawaan tertulis di kode ini, jadi tidak boleh dipakai di server produksi.
+      if (process.env.NODE_ENV === "production" && !process.env.SEED_PASSWORD) {
+        throw new Error("Di produksi, isi SEED_PASSWORD (minimal 12 karakter) sebelum menjalankan seed.");
+      }
       const password = process.env.SEED_PASSWORD || "SkripsiLens2026";
       for (const akun of AKUN_AWAL) {
         await prisma.pengguna.create({ data: { ...akun, hashPassword: await hashPassword(password) } });
