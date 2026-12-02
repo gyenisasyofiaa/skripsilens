@@ -27,3 +27,23 @@
     }
   }
 }
+
+/* Isi halaman bergeser mengikuti lebar sidebar (lebar 16rem, ringkas 76px). */
+@layer components {
+  @media (min-width: 64rem) {
+    .area-utama {
+      padding-left: 16rem;
+      transition: padding-left 200ms ease;
+    }
+
+    body:has([data-sidebar="ringkas"]) .area-utama {
+      padding-left: 76px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .area-utama {
+      transition: none;
+    }
+  }
+}
