@@ -9,6 +9,7 @@ import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import TombolHapus from "@/components/ui/TombolHapus";
 import { wajibIzin } from "@/server/auth/sesi";
 import { aktifkanPengaturan, hapusPengaturan } from "./actions";
+import InfoTip from "@/components/ui/InfoTip";
 
 export const metadata: Metadata = {
   title: "Pengaturan Syarat",
@@ -64,7 +65,10 @@ async function IsiPengaturan({ searchParams }: { searchParams: Promise<{ periode
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <section className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[15px] font-semibold text-neutral-900">Periode</h2>
+          <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-neutral-900">
+            Periode
+            <InfoTip teks="Pengajuan baru memakai syarat periode aktif. Pengajuan lama tetap memakai periode saat diunggah." />
+          </h2>
           <Link
             href="/pengaturan?periode=baru"
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-[13px] font-medium text-neutral-800 hover:bg-neutral-50"
@@ -115,9 +119,6 @@ async function IsiPengaturan({ searchParams }: { searchParams: Promise<{ periode
             ))}
           </ul>
         )}
-        <p className="text-xs leading-relaxed text-neutral-600">
-          Pengajuan baru memakai syarat periode aktif. Pengajuan lama tetap memakai periode saat diunggah.
-        </p>
       </section>
 
       <FormPengaturan key={terpilih?.id ?? "baru"} nilaiAwal={nilaiAwal} />

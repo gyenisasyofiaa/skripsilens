@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { FileText, LoaderCircle, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import RiwayatSerupa from "@/components/analisis/RiwayatSerupa";
 import type { HasilDuplikasi } from "@/lib/rubrik-prodi";
+import InfoTip from "@/components/ui/InfoTip";
 
 const MAKS_UKURAN = 10 * 1024 * 1024;
 
@@ -349,10 +350,10 @@ export default function UploadForm({ maksJudul, revisi }: { maksJudul: number; r
       )}
 
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold text-neutral-900">Judul yang diajukan</h2>
-        <p className="text-[13px] text-neutral-600">
-          Boleh 1 sampai {maksJudul} judul. Setiap judul dianalisis terpisah dengan dokumen Bab 1-nya sendiri.
-        </p>
+        <h2 className="flex items-center gap-1.5 text-base font-semibold text-neutral-900">
+          Judul yang diajukan
+          <InfoTip teks={`Boleh 1 sampai ${maksJudul} judul. Setiap judul dianalisis terpisah dengan dokumen Bab 1-nya sendiri.`} />
+        </h2>
       </div>
 
       {slot.map((s, i) => (

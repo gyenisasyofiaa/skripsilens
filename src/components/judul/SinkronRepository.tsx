@@ -6,7 +6,7 @@ import { periksaSinkron, terapkanSinkronRepository, type StateSinkron } from "@/
 import { tampilkanToast } from "@/components/ui/Toast";
 
 /** Ambil judul langsung dari repository prodi: periksa dulu (pratinjau), lalu simpan. */
-export default function SinkronRepository({ url }: { url: string }) {
+export default function SinkronRepository() {
   const [state, setState] = useState<StateSinkron>({ status: "awal" });
   const [langkah, setLangkah] = useState<"periksa" | "simpan" | null>(null);
   const [, mulai] = useTransition();
@@ -28,15 +28,6 @@ export default function SinkronRepository({ url }: { url: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[13px] leading-relaxed text-neutral-600">
-        Ambil semua judul terbaru dari{" "}
-        <a href={url} target="_blank" rel="noreferrer" className="font-medium text-brand underline">
-          repository prodi
-        </a>
-        , termasuk yang berstatus Sudah Wisuda. Judul baru ditambahkan, peminatan dan status judul lama diperbarui. Tidak
-        ada judul yang dihapus.
-      </p>
-
       {state.status === "gagal" && state.pesan && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
           {state.pesan}
