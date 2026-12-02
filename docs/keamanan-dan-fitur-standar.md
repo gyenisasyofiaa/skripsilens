@@ -44,7 +44,7 @@ Pemeriksaan dilakukan berlapis (pola *Data Access Layer* dari dokumentasi Next.j
 | **Validasi input** | Skema **zod** di `src/lib/validasi.ts` dipakai ulang di server untuk semua form, karena validasi di browser bisa dilewati. File PDF dicek tanda `%PDF-` dan ukurannya. |
 | **CSV/Formula injection** | Saat ekspor, sel yang diawali `= + - @` diberi awalan `'` agar tidak dijalankan Excel sebagai rumus (`src/server/ekspor.ts`). |
 | **Clickjacking, MIME sniffing** | Header `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` di `next.config.ts`. |
-| **HTTPS (SSL)** | Diatur saat deployment (Vercel atau Nginx + Let's Encrypt). Saat produksi, header `Strict-Transport-Security` (HSTS) aktif dan cookie sesi memakai `secure`. |
+| **HTTPS (SSL)** | Diatur saat deployment (Nginx + Let's Encrypt, lihat [deploy-vps.md](deploy-vps.md)). Header `Content-Security-Policy` membatasi sumber skrip, gaya, dan gambar ke situs sendiri. Saat produksi, header `Strict-Transport-Security` (HSTS) aktif dan cookie sesi memakai `secure`. |
 | **Open redirect** | Parameter `?lanjut=` setelah login hanya menerima alamat internal (`tujuanAman()`). |
 
 ## 4. Pengelolaan data dan UX
