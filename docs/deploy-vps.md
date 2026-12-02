@@ -134,8 +134,8 @@ server {
     listen 80;
     server_name skripsilens.domainanda.id;
 
-    # Satu pengajuan bisa berisi 3 PDF x 10 MB.
-    client_max_body_size 35m;
+    # Total PDF per pengajuan dibatasi 4 MB (src/lib/batas-unggah.ts).
+    client_max_body_size 5m;
     server_tokens off;
 
     location / {
