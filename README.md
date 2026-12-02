@@ -75,5 +75,4 @@ npm run akademik:dari-repository -- --terapkan   # sekaligus tambahkan ke period
 - [docs/sistem-pakar.md](docs/sistem-pakar.md): fakta, aturan, dan cara kerja forward chaining
 - [docs/syarat-dan-rubrik-prodi.md](docs/syarat-dan-rubrik-prodi.md) dan [docs/kriteria-prodi.md](docs/kriteria-prodi.md): syarat, rubrik, dan kriteria penilaian
 - [docs/keamanan-dan-fitur-standar.md](docs/keamanan-dan-fitur-standar.md): fitur keamanan dan fitur standar
-- [docs/deploy-vercel.md](docs/deploy-vercel.md): memasang di Vercel (disarankan)
 - [docs/deploy-vps.md](docs/deploy-vps.md): memasang di VPS (Nginx, HTTPS, Supabase)
