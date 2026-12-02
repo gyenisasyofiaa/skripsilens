@@ -21,8 +21,6 @@ export const FILTER_STATUS = ["MENUNGGU", "DIPROSES", "SELESAI", "GAGAL"] as con
 export const FILTER_KEPUTUSAN = ["MENUNGGU", "DISETUJUI", "REVISI", "DITOLAK"] as const;
 export const FILTER_SINKRON = ["DITERIMA", "TIDAK_SINKRON", "DITOLAK"] as const;
 
-export const KUNCI_FILTER_PENGAJUAN = ["cari", "status", "keputusan", "sinkron", "rekomendasi", "dari", "sampai", "urut"];
-
 function bangunWhere(p: ParamDaftar): Prisma.PengajuanWhereInput {
   const cari = p.cari?.trim();
   const status = pilihDari(p.status, FILTER_STATUS);

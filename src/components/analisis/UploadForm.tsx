@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +30,12 @@ export type ModeRevisi = {
 
 // Kunci tiap isian judul (untuk React key dan id elemen). Dibuat berurutan agar sama di server dan browser.
 const slotBaru = (kunci: number, judul = ""): Slot => ({ kunci, judul, berkas: null });
+
+/** Isian judul awal. Revisi: judul yang tidak ditolak diisikan sebagai titik awal perbaikan. */
+function slotAwal(maksJudul: number, revisi?: ModeRevisi): Slot[] {
+  const awal = revisi?.judulSebelumnya.filter((j) => j.keputusan !== "DITOLAK").slice(0, maksJudul) ?? [];
+  return awal.length ? awal.map((j, i) => slotBaru(i + 1, j.judul)) : [slotBaru(1)];
+}
 
 function cekBerkas(file: File): string | null {
   if (!file.name.toLowerCase().endsWith(".pdf")) return "Format file harus PDF.";
@@ -215,14 +221,29 @@ function IsianJudul({
  */
 export default function UploadForm({ maksJudul, revisi }: { maksJudul: number; revisi?: ModeRevisi }) {
   const router = useRouter();
-  const [slot, setSlot] = useState<Slot[]>(() => {
-    // Revisi: judul yang tidak ditolak diisikan sebagai titik awal perbaikan.
-    const awal = revisi?.judulSebelumnya.filter((j) => j.keputusan !== "DITOLAK").slice(0, maksJudul) ?? [];
-    return awal.length ? awal.map((j, i) => slotBaru(i + 1, j.judul)) : [slotBaru(1)];
-  });
+  const [slot, setSlot] = useState<Slot[]>(() => slotAwal(maksJudul, revisi));
   const [galat, setGalat] = useState<GalatIdentitas>({});
   const [mengirim, setMengirim] = useState(false);
   const [pesanGagal, setPesanGagal] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const props = useRef({ maksJudul, revisi });
+  useLayoutEffect(() => {
+    props.current = { maksJudul, revisi };
+  });
+
+  // Next.js menyimpan halaman yang ditinggalkan (React Activity), sehingga isian lama muncul lagi saat
+  // "Pengajuan Baru" dibuka kembali. Setiap kali halaman ditinggalkan, form dikosongkan supaya setiap
+  // pengajuan dimulai dari form kosong.
+  useLayoutEffect(() => {
+    const elemen = form.current;
+    return () => {
+      elemen?.reset();
+      setSlot(slotAwal(props.current.maksJudul, props.current.revisi));
+      setGalat({});
+      setPesanGagal(null);
+      setMengirim(false);
+    };
+  }, []);
 
   const ubahSlot = (kunci: number, perubahan: Partial<Slot>) =>
     setSlot((s) => s.map((x) => (x.kunci === kunci ? { ...x, ...perubahan } : x)));
@@ -270,7 +291,7 @@ export default function UploadForm({ maksJudul, revisi }: { maksJudul: number; r
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 rounded-xl border border-neutral-200 bg-white p-5 sm:p-7">
+    <form ref={form} onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 rounded-xl border border-neutral-200 bg-white p-5 sm:p-7">
       {!revisi && (
         <>
           <h2 className="text-base font-semibold text-neutral-900">Data mahasiswa</h2>

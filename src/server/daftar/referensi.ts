@@ -15,8 +15,6 @@ export const URUTAN_JUDUL = {
   "tahun-lama": { label: "Tahun terlama", orderBy: [{ tahun: { sort: "asc", nulls: "last" } }, { judul: "asc" }] },
 } satisfies Record<string, { label: string; orderBy: Prisma.JudulTerdahuluOrderByWithRelationInput[] }>;
 
-export const KUNCI_FILTER_JUDUL = ["cari", "peminatan", "status", "bab1", "urut"];
-
 function whereJudul(p: ParamDaftar): Prisma.JudulTerdahuluWhereInput {
   const cari = p.cari?.trim();
   return {

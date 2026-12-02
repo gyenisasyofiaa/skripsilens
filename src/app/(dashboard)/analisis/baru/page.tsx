@@ -1,23 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import StatusBadge from "@/components/analisis/StatusBadge";
 import UploadForm from "@/components/analisis/UploadForm";
+import RingkasanAturan from "@/components/pakar/RingkasanAturan";
 import { ambilBatasPengajuan } from "@/server/ajuan";
 import { wajibIzin } from "@/server/auth/sesi";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { KRITERIA, labelKebutuhan } from "@/lib/kriteria";
-import type { StatusRekomendasiAkhir } from "@/lib/rekomendasi-akhir";
 
 export const metadata: Metadata = {
   title: "Pengajuan Baru",
 };
-
-// Ringkasan basis aturan bawaan sistem pakar (detail dan perubahannya di menu Basis Aturan).
-const ATURAN: { status: StatusRekomendasiAkhir; syarat: string }[] = [
-  { status: "DITERIMA", syarat: "R17: judul orisinal, isi Bab 1 sinkron (skor tinggi), formula judul lengkap dan sesuai peminatan, serta syarat akademik terpenuhi." },
-  { status: "PERLU_REVISI", syarat: "R13–R16: judul sangat mirip dengan judul terdahulu, isi kurang sinkron, formula judul belum lengkap atau tidak sesuai peminatan, atau syarat akademik belum terpenuhi." },
-  { status: "DITOLAK", syarat: "R11–R12: judul identik dengan judul terdahulu, isi tidak sinkron (skor rendah), atau Latar Belakang tidak ditemukan." },
-];
 
 async function FormPengajuan() {
   await wajibIzin("pengajuan:buat");
@@ -62,17 +54,9 @@ export default function AnalisisBaruPage() {
             </p>
           </section>
 
-          <section className="flex flex-col gap-3.5 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
-            <h2 className="text-[15px] font-semibold text-neutral-900">Aturan rekomendasi</h2>
-            <ul className="flex flex-col gap-4">
-              {ATURAN.map((aturan) => (
-                <li key={aturan.status} className="flex flex-col items-start gap-1.5">
-                  <StatusBadge status={aturan.status} />
-                  <p className="text-[13px] leading-relaxed text-neutral-700">{aturan.syarat}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <Suspense fallback={<div className="h-64 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />}>
+            <RingkasanAturan />
+          </Suspense>
         </aside>
       </div>
     </div>
