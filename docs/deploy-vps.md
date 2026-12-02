@@ -11,7 +11,8 @@ Next.js hanya mendengarkan di `127.0.0.1`, jadi tidak bisa diakses langsung dari
 
 ## 0. Sebelum mulai
 
-- [ ] VPS minimal **2 GB RAM** (build Next.js cukup berat; bila 1 GB, wajib menambah swap di langkah 1).
+- [ ] VPS dengan RAM **1 GB** cukup, asalkan swap di langkah 1 dibuat. Hasil ukur: aplikasi berjalan
+      memakai sekitar 220 MB, tetapi `npm run build` memuncak sekitar 950 MB.
 - [ ] Nama domain atau subdomain yang record **A**-nya sudah diarahkan ke IP VPS (contoh: `skripsilens.domainanda.id`).
 - [ ] Data sudah ada di Supabase, RLS sudah aktif di semua tabel, dan **Data API dimatikan**
       (Supabase → Project Settings → Data API).
@@ -32,9 +33,11 @@ ufw allow OpenSSH
 ufw allow "Nginx Full"
 ufw enable
 
-# Bila RAM 1-2 GB: swap 2 GB agar build tidak dimatikan karena kehabisan memori
+# WAJIB untuk RAM 1 GB: swap 2 GB agar build tidak dimatikan karena kehabisan memori
 fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
 echo "/swapfile none swap sw 0 0" >> /etc/fstab
+echo "vm.swappiness=10" > /etc/sysctl.d/99-swap.conf && sysctl --system   # pakai swap seperlunya saja
+free -h    # baris Swap harus menunjukkan 2.0Gi
 ```
 
 Disarankan: login SSH memakai kunci, lalu matikan login password dan login root
@@ -69,8 +72,11 @@ lalu clone dengan alamat `git@github.com:...`.
 npm ci
 npx prisma generate
 npx prisma migrate status     # harus "Database schema is up to date!"
-npm run build
+npm run build                 # di RAM 1 GB bisa 5-15 menit karena memakai swap; tunggu sampai selesai
 ```
+
+Bila build berhenti dengan pesan `Killed` atau `out of memory`, pastikan swap aktif (`free -h`),
+lalu ulangi `npm run build`.
 
 - **Jangan** menjalankan `prisma migrate reset` (menghapus semua data).
 - **Jangan** menjalankan `npm run db:seed`: data sudah ada di Supabase.
@@ -100,7 +106,9 @@ Wants=network-online.target
 User=skripsilens
 WorkingDirectory=/home/skripsilens/app
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/npx next start -H 127.0.0.1 -p 3000
+# Batasi heap Node agar sisa RAM cukup untuk sistem (VPS 1 GB).
+Environment=NODE_OPTIONS=--max-old-space-size=384
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
 Restart=always
 RestartSec=5
 NoNewPrivileges=true
@@ -170,10 +178,16 @@ su - skripsilens && cd app
 git pull
 npm ci
 npx prisma migrate deploy      # hanya menerapkan migrasi baru, tidak menghapus data
-npm run build
 exit
-systemctl restart skripsilens
+systemctl stop skripsilens     # RAM 1 GB: hentikan dulu agar build mendapat memori penuh
+su - skripsilens -c "cd app && npm run build"
+systemctl start skripsilens
 ```
+
+## Catatan Supabase gratis
+
+Proyek Supabase paket gratis **dijeda otomatis bila tidak ada aktivitas selama 7 hari**. Bila aplikasi
+tiba-tiba gagal terhubung ke database, buka dasbor Supabase dan klik **Restore project**.
 
 ## Cadangan
 
