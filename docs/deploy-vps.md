@@ -59,7 +59,7 @@ su - skripsilens
 git clone https://github.com/gyenisasyofiaa/skripsilens.git app
 cd app
 cp .env.example .env.local
-nano .env.local          # isi DATABASE_URL (Supabase Session pooler) dan GEMINI_API_KEY
+nano .env.local          # isi DATABASE_URL (Supabase Session pooler + ?sslmode=require) dan GEMINI_API_KEY
 chmod 600 .env.local
 ```
 

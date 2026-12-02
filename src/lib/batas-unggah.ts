@@ -1,7 +1,7 @@
 /**
- * Batas ukuran PDF Bab 1. Vercel menolak request di atas 4,5 MB, jadi semua PDF dalam satu pengajuan
- * (sampai 3 judul) dikirim dalam satu request yang totalnya dibatasi 4 MB. PDF Bab 1 berteks
- * biasanya hanya puluhan sampai ratusan KB.
+ * Batas ukuran PDF Bab 1. Semua PDF dalam satu pengajuan (sampai 3 judul) dikirim dalam satu request
+ * yang totalnya dibatasi 4 MB, supaya server kecil (VPS 1 GB) tidak menampung unggahan besar di memori.
+ * PDF Bab 1 berteks biasanya hanya puluhan sampai ratusan KB.
  */
 export const MAKS_UKURAN_PDF = 4 * 1024 * 1024;
 export const MAKS_TOTAL_UNGGAH = 4 * 1024 * 1024;
