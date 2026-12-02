@@ -29,7 +29,7 @@ function Brand() {
         <GraduationCap className="size-5" aria-hidden="true" />
       </span>
       <div className="flex flex-col leading-tight">
-        <span className="text-[15px] font-bold text-neutral-900">JudulAI</span>
+        <span className="text-[15px] font-bold text-neutral-900">SkripsiLens</span>
         <span className="text-xs text-neutral-600">Asisten Kaprodi</span>
       </div>
     </div>

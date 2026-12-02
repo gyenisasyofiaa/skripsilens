@@ -16,9 +16,9 @@ import TombolHapus from "@/components/ui/TombolHapus";
 import { buatHref, rapikanParam, type ParamDaftar } from "@/lib/daftar";
 import { wajibIzin } from "@/server/auth/sesi";
 import { URUTAN_JUDUL, ambilDaftarJudul } from "@/server/daftar/referensi";
-import { URL_REPOSITORY } from "@/server/judul/sinkron";
 import { ambilPeminatanAktif } from "@/server/syarat";
 import { hapusBab1Terdahulu, hapusJudulTerdahulu, hapusSemuaJudulTerdahulu, imporJudulTerdahulu } from "./actions";
+import InfoTip from "@/components/ui/InfoTip";
 
 export const metadata: Metadata = {
   title: "Judul Terdahulu",
@@ -26,11 +26,14 @@ export const metadata: Metadata = {
 
 type SearchParams = PageProps<"/judul-terdahulu">["searchParams"];
 
-function Kartu({ judul, aksi, children }: { judul: string; aksi?: React.ReactNode; children: React.ReactNode }) {
+function Kartu({ judul, info, aksi, children }: { judul: string; info?: string; aksi?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-neutral-900">{judul}</h2>
+        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-neutral-900">
+          {judul}
+          {info && <InfoTip teks={info} rata="kanan" />}
+        </h2>
         {aksi}
       </div>
       {children}
@@ -194,12 +197,10 @@ export default function JudulTerdahuluPage({ searchParams }: PageProps<"/judul-t
     <div className="flex flex-col gap-7">
       <header className="flex flex-col gap-2">
         <Breadcrumbs item={[{ label: "Referensi" }, { label: "Judul Terdahulu" }]} />
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">Judul Terdahulu</h1>
-        <p className="max-w-3xl text-[15px] leading-relaxed text-neutral-600">
-          Daftar judul skripsi yang sudah pernah diteliti di prodi. Setiap pengajuan baru dibandingkan dengan daftar ini
-          dan dengan pengajuan lain di SkripsiLens untuk cek duplikasi. Judul yang dilengkapi Bab 1 juga dipakai untuk
-          membandingkan isi Bab 1 proposal baru.
-        </p>
+        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+          Judul Terdahulu
+          <InfoTip teks="Daftar judul skripsi yang sudah pernah diteliti di prodi. Setiap pengajuan baru dibandingkan dengan daftar ini dan dengan pengajuan lain di SkripsiLens untuk cek duplikasi. Judul yang dilengkapi Bab 1 juga dipakai untuk membandingkan isi Bab 1 proposal baru." />
+        </h1>
       </header>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Suspense fallback={<div className="h-96 animate-pulse rounded-xl border border-neutral-200 bg-neutral-100" />}>
@@ -207,8 +208,11 @@ export default function JudulTerdahuluPage({ searchParams }: PageProps<"/judul-t
         </Suspense>
 
         <div className="flex flex-col gap-6">
-          <Kartu judul="Sinkronkan dari repository">
-            <SinkronRepository url={URL_REPOSITORY} />
+          <Kartu
+            judul="Sinkronkan dari repository"
+            info="Ambil semua judul terbaru dari repository prodi, termasuk yang berstatus Sudah Wisuda. Judul baru ditambahkan, peminatan dan status judul lama diperbarui. Tidak ada judul yang dihapus."
+          >
+            <SinkronRepository />
           </Kartu>
           <Kartu judul="Tambah satu judul">
             <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-neutral-100" />}>
