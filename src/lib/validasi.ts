@@ -74,27 +74,11 @@ export const skemaGantiPassword = z
   })
   .refine((d) => d.password === d.konfirmasi, { path: ["konfirmasi"], message: "Konfirmasi password tidak sama." });
 
-export const skemaPeran = z.enum(["ADMIN", "KAPRODI"], { error: "Pilih peran." });
-
-export const skemaPenggunaBaru = z.object({
+/** Ubah nama dan email akun sendiri. Password saat ini wajib, karena email dipakai untuk masuk. */
+export const skemaUbahProfil = z.object({
   nama: teks(3, 100, "Nama"),
   email,
-  peran: skemaPeran,
-  password: skemaPasswordBaru,
-});
-
-export const skemaUbahPengguna = z.object({
-  id: z.uuid(),
-  nama: teks(3, 100, "Nama"),
-  email,
-  peran: skemaPeran,
-  aktif: z.literal("on").optional().transform((v) => v === "on"),
-  /** Kosongkan jika password tidak diubah. */
-  password: z
-    .string()
-    .optional()
-    .transform((s) => s || undefined)
-    .pipe(skemaPasswordBaru.optional()),
+  passwordSaatIni: z.string().min(1, "Password saat ini wajib diisi."),
 });
 
 export const skemaNim = z

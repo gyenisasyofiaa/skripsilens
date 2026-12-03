@@ -272,8 +272,8 @@ Buka **`https://139-190-102-133.sslip.io`** di browser.
 
 - [ ] Ada ikon gembok, dan `http://` dialihkan ke `https://`.
 - [ ] Halaman apa pun tanpa login dialihkan ke `/masuk`.
-- [ ] Login Admin dan Kaprodi berhasil, dan **password bukan** bawaan `SkripsiLens2026`
-      (ganti di menu **Akun saya** bila masih).
+- [ ] Login Kaprodi berhasil, dan **password bukan** bawaan `SkripsiLens2026`
+      (ganti di menu **Akun Saya** bila masih).
 - [ ] Unggah satu pengajuan dan analisis selesai sampai muncul rekomendasi.
 
 PDF yang diunggah lewat VPS disimpan di `~/skripsilens/storage/uploads/`. Aplikasi sendiri hanya
@@ -305,6 +305,17 @@ sudo systemctl start skripsilens
 ```
 
 Selama build (beberapa menit), situs menampilkan `502 Bad Gateway`. Itu normal.
+
+## Bila Kaprodi lupa password
+
+Aplikasi belum terhubung ke layanan email, jadi tautan reset tidak dikirim ke email. Setelah Kaprodi mengisi
+form **Lupa password**, ambil tautannya dari log server (berlaku 30 menit, sekali pakai):
+
+```bash
+sudo journalctl -u skripsilens --since "30 min ago" | grep -A1 "Untuk  :"
+```
+
+Buka tautan itu di browser lalu buat password baru. Nama dan email akun bisa diubah sendiri di menu **Akun Saya**.
 
 ## Masalah yang sering terjadi
 

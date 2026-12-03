@@ -11,10 +11,9 @@ export default function AksesDitolakPage() {
         <ShieldX className="size-7" aria-hidden="true" />
       </span>
       <p className="text-sm font-semibold text-amber-800">403 · Akses ditolak</p>
-      <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Halaman ini bukan untuk peran Anda</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Anda tidak memiliki akses</h1>
       <p className="max-w-md text-[15px] leading-relaxed text-neutral-600">
-        Menu ini hanya untuk peran tertentu, misalnya Kelola Pengguna untuk Admin dan Pengaturan Syarat untuk Kaprodi.
-        Hubungi Admin prodi jika Anda memerlukan akses.
+        Akun Anda tidak memiliki izin untuk membuka halaman ini.
       </p>
       <Link href="/" className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover">
         Kembali ke Beranda

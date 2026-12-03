@@ -45,9 +45,8 @@ enum JenisKeputusan {
   DITOLAK
 }
 
-/// ADMIN = staf/operator prodi (kelola akun & data), KAPRODI = pengambil keputusan.
+/// SkripsiLens hanya dipakai oleh satu peran: Ketua Program Studi.
 enum Peran {
-  ADMIN
   KAPRODI
 }
 
@@ -251,7 +250,7 @@ model JudulTerdahulu {
   @@map("judul_terdahulu")
 }
 
-/// Akun yang boleh masuk ke SkripsiLens. Akun dibuat oleh Admin (tidak ada pendaftaran publik).
+/// Akun yang boleh masuk ke SkripsiLens (akun Kaprodi; tidak ada pendaftaran publik).
 model Pengguna {
   id             String    @id @default(uuid())
   nama           String

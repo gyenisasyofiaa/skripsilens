@@ -163,8 +163,6 @@ Kaprodi dapat:
 - menjalankan ulang inferensi semua judul aktif;
 - menguji kombinasi fakta lewat **simulasi**, tanpa menyimpan apa pun.
 
-Admin hanya dapat melihat menu ini.
-
 Sebelum disimpan, aturan divalidasi:
 
 - kode berformat R + angka, unik, dan R0 tidak boleh dipakai;
