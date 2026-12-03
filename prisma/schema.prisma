@@ -263,28 +263,17 @@ model Pengguna {
   gagalMasuk     Int       @default(0)
   terkunciSampai DateTime?
   terakhirMasuk  DateTime?
+  /// Naik setiap kali password diganti atau di-reset. Disimpan juga di JWT NextAuth, sehingga
+  /// token yang dibuat sebelum penggantian password langsung ditolak.
+  versiSesi      Int       @default(0)
   dibuatPada     DateTime  @default(now())
   diperbaruiPada DateTime  @updatedAt
 
-  sesi        Sesi[]
   tokenReset  TokenResetPassword[]
   keputusan   Keputusan[]
   versiAturan VersiBasisAturan[]
 
   @@map("pengguna")
-}
-
-/// Sesi login. `id` berisi hash SHA-256 dari token di cookie, jadi token asli tidak tersimpan di database.
-model Sesi {
-  id          String   @id
-  penggunaId  String
-  kedaluwarsa DateTime
-  dibuatPada  DateTime @default(now())
-
-  pengguna Pengguna @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
-
-  @@index([penggunaId])
-  @@map("sesi")
 }
 
 /// Token sekali pakai untuk fitur lupa password (disimpan sebagai hash SHA-256).

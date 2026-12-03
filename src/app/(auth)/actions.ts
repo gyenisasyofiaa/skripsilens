@@ -13,62 +13,47 @@ import {
   type StateForm,
 } from "@/lib/validasi";
 import { kirimTautanReset } from "@/server/auth/email";
-import { cocokkanPassword, hashPassword } from "@/server/auth/password";
-import { buatSesi, hapusSesiSaatIni, hashToken } from "@/server/auth/sesi";
+import { AuthError, CredentialsSignin } from "next-auth";
+import { GagalMasuk, signIn, signOut } from "@/auth";
+import { hashPassword } from "@/server/auth/password";
+import { hashToken } from "@/server/auth/sesi";
 import { setPesanKilat } from "@/server/pesan-kilat";
 import { prisma } from "@/server/db/client";
 
-const BATAS_GAGAL = 5;
-const LAMA_KUNCI_MS = 15 * 60 * 1000;
 const LAMA_TOKEN_RESET_MS = 30 * 60 * 1000;
-const PESAN_SALAH = "Email atau password salah.";
+const PESAN_GAGAL: Record<string, string> = {
+  salah: "Email atau password salah.",
+  nonaktif: "Akun ini dinonaktifkan.",
+};
 
-// Hash palsu agar waktu respons sama saat email tidak terdaftar (mencegah menebak email yang terdaftar).
-const HASH_PALSU = hashPassword("password-palsu-untuk-penyamaan-waktu");
-
+/**
+ * Login lewat NextAuth (Credentials provider di src/auth.ts). Pemeriksaan password dan penguncian
+ * akun ada di `authorize`; di sini hanya validasi form dan penerjemahan galat menjadi pesan.
+ */
 export async function masuk(_s: StateForm, data: FormData): Promise<StateForm> {
   const hasil = validasiForm(skemaMasuk, data);
   if (!hasil.ok) return hasil.state;
-  const { email, password } = hasil.data;
 
-  const pengguna = await prisma.pengguna.findUnique({ where: { email } });
-  if (!pengguna) {
-    await cocokkanPassword(password, await HASH_PALSU);
-    return { status: "gagal", pesan: PESAN_SALAH, nilai: nilaiForm(data) };
-  }
-  if (pengguna.terkunciSampai && pengguna.terkunciSampai > new Date()) {
-    const menit = Math.ceil((pengguna.terkunciSampai.getTime() - Date.now()) / 60000);
-    return { status: "gagal", pesan: `Terlalu banyak percobaan gagal. Coba lagi dalam ${menit} menit.`, nilai: nilaiForm(data) };
-  }
-
-  const cocok = await cocokkanPassword(password, pengguna.hashPassword);
-  if (!cocok || !pengguna.aktif) {
-    const gagal = cocok ? pengguna.gagalMasuk : pengguna.gagalMasuk + 1;
-    await prisma.pengguna.update({
-      where: { id: pengguna.id },
-      data: {
-        gagalMasuk: gagal >= BATAS_GAGAL ? 0 : gagal,
-        terkunciSampai: gagal >= BATAS_GAGAL ? new Date(Date.now() + LAMA_KUNCI_MS) : null,
-      },
-    });
-    return {
-      status: "gagal",
-      pesan: cocok ? "Akun ini dinonaktifkan." : PESAN_SALAH,
-      nilai: nilaiForm(data),
-    };
+  try {
+    await signIn("credentials", { ...hasil.data, redirect: false });
+  } catch (e) {
+    if (e instanceof AuthError) {
+      const pesan =
+        e instanceof GagalMasuk && e.code === "terkunci"
+          ? `Terlalu banyak percobaan gagal. Coba lagi dalam ${e.menit} menit.`
+          : (e instanceof CredentialsSignin && PESAN_GAGAL[e.code]) || "Gagal masuk. Coba lagi.";
+      return { status: "gagal", pesan, nilai: nilaiForm(data) };
+    }
+    throw e;
   }
 
-  await prisma.pengguna.update({
-    where: { id: pengguna.id },
-    data: { gagalMasuk: 0, terkunciSampai: null, terakhirMasuk: new Date() },
-  });
-  await buatSesi(pengguna.id);
-  await setPesanKilat(`Selamat datang, ${pengguna.nama}.`);
+  const pengguna = await prisma.pengguna.findUnique({ where: { email: hasil.data.email }, select: { nama: true } });
+  await setPesanKilat(`Selamat datang, ${pengguna?.nama ?? ""}.`);
   redirect(tujuanAman(data.get("lanjut")));
 }
 
 export async function keluar() {
-  await hapusSesiSaatIni();
+  await signOut({ redirect: false });
   await setPesanKilat("Anda sudah keluar.");
   redirect("/masuk");
 }
@@ -115,11 +100,15 @@ export async function resetPassword(_s: StateForm, data: FormData): Promise<Stat
   await prisma.$transaction([
     prisma.pengguna.update({
       where: { id: token.penggunaId },
-      data: { hashPassword: await hashPassword(hasil.data.password), gagalMasuk: 0, terkunciSampai: null },
+      // versiSesi naik, sehingga semua JWT lama ditolak dan orang yang sempat memegangnya ikut keluar.
+      data: {
+        hashPassword: await hashPassword(hasil.data.password),
+        gagalMasuk: 0,
+        terkunciSampai: null,
+        versiSesi: { increment: 1 },
+      },
     }),
     prisma.tokenResetPassword.update({ where: { id: token.id }, data: { dipakaiPada: new Date() } }),
-    // Semua sesi lama diakhiri, sehingga orang yang sempat memegang sesi lama ikut keluar.
-    prisma.sesi.deleteMany({ where: { penggunaId: token.penggunaId } }),
   ]);
 
   await setPesanKilat("Password berhasil diubah. Silakan masuk dengan password baru.");
