@@ -16,7 +16,7 @@ Next.js hanya mendengarkan di `127.0.0.1`, jadi tidak bisa diakses langsung dari
 - [ ] Nama domain atau subdomain yang record **A**-nya sudah diarahkan ke IP VPS (contoh: `skripsilens.domainanda.id`).
 - [ ] Data sudah ada di Supabase, RLS sudah aktif di semua tabel, dan **Data API dimatikan**
       (Supabase → Project Settings → Data API).
-- [ ] Password akun Admin dan Kaprodi **bukan** password bawaan `SkripsiLens2026`.
+- [ ] Password akun Kaprodi **bukan** password bawaan `SkripsiLens2026`.
 
 ## 1. Amankan server (sebagai root, sekali saja)
 
@@ -166,7 +166,7 @@ certbot --nginx -d skripsilens.domainanda.id
 
 - [ ] `https://skripsilens.domainanda.id` terbuka dengan ikon gembok, dan `http://` dialihkan ke `https://`.
 - [ ] Halaman apa pun tanpa login dialihkan ke `/masuk`.
-- [ ] Login Admin dan Kaprodi berhasil dengan password baru.
+- [ ] Login Kaprodi berhasil dengan password baru.
 - [ ] Unggah satu pengajuan, analisis selesai, dan PDF lama bisa dibuka.
 - [ ] `curl -I https://skripsilens.domainanda.id/masuk` menampilkan header `Content-Security-Policy`
       dan `Strict-Transport-Security`.
@@ -183,6 +183,17 @@ systemctl stop skripsilens     # RAM 1 GB: hentikan dulu agar build mendapat mem
 su - skripsilens -c "cd app && npm run build"
 systemctl start skripsilens
 ```
+
+## Bila Kaprodi lupa password
+
+Aplikasi belum terhubung ke layanan email, jadi tautan reset tidak dikirim ke email. Setelah Kaprodi mengisi
+form **Lupa password**, ambil tautannya dari log server (berlaku 30 menit, sekali pakai):
+
+```bash
+journalctl -u skripsilens --since "30 min ago" | grep -A1 "Untuk  :"
+```
+
+Buka tautan itu di browser lalu buat password baru. Nama dan email akun bisa diubah sendiri di menu **Akun Saya**.
 
 ## Catatan Supabase gratis
 

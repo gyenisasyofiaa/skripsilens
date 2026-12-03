@@ -232,7 +232,6 @@ async function hashPassword(password: string) {
 }
 
 const AKUN_AWAL = [
-  { nama: "Admin Prodi", email: "admin@skripsilens.local", peran: "ADMIN" as const },
   { nama: "Kaprodi Informatika", email: "kaprodi@skripsilens.local", peran: "KAPRODI" as const },
 ];
 
@@ -385,7 +384,7 @@ async function main() {
       for (const akun of AKUN_AWAL) {
         await prisma.pengguna.create({ data: { ...akun, hashPassword: await hashPassword(password) } });
       }
-      console.log("Akun awal dibuat (password sama untuk keduanya, segera ganti di menu Akun saya):");
+      console.log("Akun awal dibuat (segera ganti passwordnya di menu Akun Saya):");
       for (const akun of AKUN_AWAL) console.log(`  ${akun.peran.padEnd(7)} ${akun.email} / ${password}`);
     }
   } finally {

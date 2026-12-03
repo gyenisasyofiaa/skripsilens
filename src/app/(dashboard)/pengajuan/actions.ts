@@ -39,7 +39,7 @@ export async function ubahPengajuan(_s: StateForm, data: FormData): Promise<Stat
   return { status: "berhasil", pesan: "Data pengajuan diperbarui." };
 }
 
-/** Hapus pengajuan salah input (Admin saja, dan hanya jika belum ada keputusan di judul mana pun). */
+/** Hapus pengajuan salah input (hanya jika belum ada keputusan di judul mana pun). */
 export async function hapusPengajuan(_s: StateForm, data: FormData): Promise<StateForm> {
   const akses = await periksaIzin("pengajuan:hapus");
   if (!akses.ok) return { status: "gagal", pesan: akses.pesan };

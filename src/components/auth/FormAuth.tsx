@@ -64,7 +64,7 @@ export function FormMasuk({ lanjut }: { lanjut: string }) {
     <form action={kirim} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-bold text-neutral-900">Masuk</h1>
-        <p className="text-sm text-neutral-600">Gunakan akun yang diberikan Admin prodi.</p>
+        <p className="text-sm text-neutral-600">Masuk dengan akun Ketua Program Studi.</p>
       </div>
       <input type="hidden" name="lanjut" value={lanjut} />
       {state.status === "gagal" && state.pesan && !state.galat && <Alert jenis="gagal">{state.pesan}</Alert>}
@@ -111,7 +111,7 @@ export function FormLupaPassword() {
       />
       <TombolKirim memproses="Mengirim...">Kirim tautan reset</TombolKirim>
       <p className="text-xs leading-relaxed text-neutral-500">
-        Tidak menerima email? Hubungi Admin prodi, Admin dapat mengatur ulang password Anda dari menu Kelola Pengguna.
+        Tidak menerima email? Pengelola server dapat melihat tautan reset di log aplikasi.
       </p>
       <Link href="/masuk" className="text-center text-[13px] font-medium text-brand hover:underline">
         Kembali ke halaman masuk

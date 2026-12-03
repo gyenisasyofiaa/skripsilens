@@ -1,30 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import FormGantiPassword from "@/components/pengguna/FormGantiPassword";
+import FormProfil from "@/components/pengguna/FormProfil";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
-import { LABEL_PERAN } from "@/lib/izin";
 import { wajibMasuk } from "@/server/auth/sesi";
 
 export const metadata: Metadata = { title: "Akun Saya" };
 
 async function Profil() {
   const p = await wajibMasuk();
-  const info = [
-    { label: "Nama", nilai: p.nama },
-    { label: "Email", nilai: p.email },
-    { label: "Peran", nilai: LABEL_PERAN[p.peran] },
-  ];
-  return (
-    <dl className="flex flex-col gap-3">
-      {info.map((i) => (
-        <div key={i.label} className="flex flex-col gap-0.5">
-          <dt className="text-xs text-neutral-600">{i.label}</dt>
-          <dd className="text-sm font-medium text-neutral-900">{i.nilai}</dd>
-        </div>
-      ))}
-      <p className="text-xs leading-relaxed text-neutral-600">Untuk mengubah nama, email, atau peran, hubungi Admin prodi.</p>
-    </dl>
-  );
+  return <FormProfil key={`${p.nama}|${p.email}`} awal={{ nama: p.nama, email: p.email }} />;
 }
 
 export default function AkunPage() {

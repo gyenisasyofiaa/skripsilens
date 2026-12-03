@@ -15,7 +15,7 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
         </div>
         <div className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-7">{children}</div>
         <p className="text-center text-xs leading-relaxed text-neutral-500">
-          Sistem internal program studi. Akun dibuat oleh Admin prodi.
+          Sistem internal program studi, khusus Ketua Program Studi.
         </p>
       </div>
     </main>

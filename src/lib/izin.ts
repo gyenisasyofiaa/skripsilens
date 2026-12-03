@@ -1,28 +1,24 @@
 /**
- * Tabel hak akses per peran. Dipakai di server (untuk menolak aksi) dan di
- * client (untuk menyembunyikan menu/tombol). Pemeriksaan di server tetap yang utama.
+ * Tabel hak akses. SkripsiLens hanya dipakai oleh satu peran, Ketua Program Studi, jadi semua izin
+ * dimiliki Kaprodi. Tabel ini tetap dipakai agar setiap aksi di server memeriksa sesi dan izinnya.
  */
-export type Peran = "ADMIN" | "KAPRODI";
+export type Peran = "KAPRODI";
 
 export const LABEL_PERAN: Record<Peran, string> = {
-  ADMIN: "Admin Prodi",
   KAPRODI: "Ketua Program Studi",
 };
 
 const IZIN = {
-  "pengajuan:lihat": ["ADMIN", "KAPRODI"],
-  "pengajuan:buat": ["ADMIN", "KAPRODI"],
-  "pengajuan:ubah": ["ADMIN", "KAPRODI"],
-  "pengajuan:hapus": ["ADMIN"],
-  /** Keputusan resmi dan koreksi syarat hanya oleh Kaprodi. */
+  "pengajuan:lihat": ["KAPRODI"],
+  "pengajuan:buat": ["KAPRODI"],
+  "pengajuan:ubah": ["KAPRODI"],
+  "pengajuan:hapus": ["KAPRODI"],
   "keputusan:tetapkan": ["KAPRODI"],
   "syarat:koreksi": ["KAPRODI"],
   "pengaturan:kelola": ["KAPRODI"],
-  "data-akademik:kelola": ["ADMIN", "KAPRODI"],
-  "judul:kelola": ["ADMIN", "KAPRODI"],
-  "pengguna:kelola": ["ADMIN"],
-  /** Basis aturan sistem pakar: semua boleh melihat dan menyimulasikan, hanya Kaprodi yang mengubah. */
-  "aturan:lihat": ["ADMIN", "KAPRODI"],
+  "data-akademik:kelola": ["KAPRODI"],
+  "judul:kelola": ["KAPRODI"],
+  "aturan:lihat": ["KAPRODI"],
   "aturan:kelola": ["KAPRODI"],
 } as const satisfies Record<string, readonly Peran[]>;
 

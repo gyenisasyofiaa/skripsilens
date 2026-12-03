@@ -53,7 +53,7 @@ export async function masuk(_s: StateForm, data: FormData): Promise<StateForm> {
     });
     return {
       status: "gagal",
-      pesan: cocok ? "Akun ini dinonaktifkan. Hubungi Admin prodi." : PESAN_SALAH,
+      pesan: cocok ? "Akun ini dinonaktifkan." : PESAN_SALAH,
       nilai: nilaiForm(data),
     };
   }
