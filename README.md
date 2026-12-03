@@ -7,7 +7,7 @@ forward chaining menyusun rekomendasi akhir.
 ## Persiapan pertama
 
 ```bash
-cp .env.example .env.local   # isi DATABASE_URL dan GEMINI_API_KEY
+cp .env.example .env.local   # isi DATABASE_URL, AUTH_SECRET (openssl rand -base64 33), dan GEMINI_API_KEY
 npm install
 npx prisma migrate deploy
 npx prisma generate

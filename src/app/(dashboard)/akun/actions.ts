@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { nilaiForm, skemaGantiPassword, skemaUbahProfil, validasiForm, type StateForm } from "@/lib/validasi";
 import { cocokkanPassword, hashPassword } from "@/server/auth/password";
-import { ambilPenggunaSaatIni, buatSesi } from "@/server/auth/sesi";
+import { signIn } from "@/auth";
+import { ambilPenggunaSaatIni } from "@/server/auth/sesi";
 import { prisma } from "@/server/db/client";
 
 async function passwordCocok(penggunaId: string, password: string) {
@@ -51,11 +52,13 @@ export async function gantiPassword(_s: StateForm, data: FormData): Promise<Stat
     return { status: "gagal", pesan: "Password baru harus berbeda.", galat: { password: "Password baru harus berbeda dari yang lama." } };
   }
 
-  await prisma.$transaction([
-    prisma.pengguna.update({ where: { id: saya.id }, data: { hashPassword: await hashPassword(hasil.data.password) } }),
-    // Semua sesi lain (misal di komputer lain) diakhiri setelah password diganti.
-    prisma.sesi.deleteMany({ where: { penggunaId: saya.id } }),
-  ]);
-  await buatSesi(saya.id);
+  // versiSesi naik, sehingga JWT di perangkat lain (dan sesi ini) langsung ditolak.
+  const akun = await prisma.pengguna.update({
+    where: { id: saya.id },
+    data: { hashPassword: await hashPassword(hasil.data.password), versiSesi: { increment: 1 } },
+    select: { email: true },
+  });
+  // Perangkat ini dibuatkan JWT baru dengan password baru agar tidak ikut keluar.
+  await signIn("credentials", { email: akun.email, password: hasil.data.password, redirect: false });
   return { status: "berhasil", pesan: "Password berhasil diganti. Sesi di perangkat lain sudah diakhiri." };
 }

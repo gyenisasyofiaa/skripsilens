@@ -15,7 +15,7 @@ Browser ──HTTPS──> Nginx (port 443) ──> Next.js (127.0.0.1:3000) ─
 ```
 
 > **Kenapa tidak cukup `http://IP_VPS`?** Di mode produksi, cookie login dikirim dengan tanda `Secure`
-> (`src/server/auth/sesi.ts`), jadi browser hanya menyimpannya lewat HTTPS. Lewat `http://` biasa,
+> (`src/auth.ts`, konfigurasi NextAuth), jadi browser hanya menyimpannya lewat HTTPS. Lewat `http://` biasa,
 > halaman memang terbuka, tetapi **login selalu kembali ke halaman masuk**. Karena itu HTTPS wajib,
 > dan sslip.io membuatnya bisa tanpa membeli domain.
 
@@ -114,13 +114,23 @@ cp .env.example .env.local
 nano .env.local
 ```
 
-Di editor `nano`, isi tiga baris ini (hapus atau biarkan baris lain yang diawali `#`):
+Buat dulu kunci rahasia untuk login (NextAuth). Perintah ini mencetak satu baris acak; salin hasilnya:
+
+```bash
+openssl rand -base64 33
+```
+
+Di editor `nano`, isi empat baris ini (hapus atau biarkan baris lain yang diawali `#`):
 
 ```env
 DATABASE_URL=postgresql://postgres.xxxx:PASSWORD_DB@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
+AUTH_SECRET=HASIL_OPENSSL_RAND_DI_ATAS
 GEMINI_API_KEY=ISI_KUNCI_GEMINI_ANDA
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
+
+`AUTH_SECRET` dipakai NextAuth untuk mengenkripsi cookie sesi. Tanpa baris ini aplikasi gagal saat login
+(log berisi `MissingSecret`). Jangan dibagikan; bila diganti, semua pengguna cukup masuk ulang.
 
 Simpan dan keluar: tekan **Ctrl+O**, **Enter**, lalu **Ctrl+X**. Kemudian kunci berkasnya agar
 hanya Anda yang bisa membaca:
@@ -306,6 +316,11 @@ sudo systemctl start skripsilens
 
 Selama build (beberapa menit), situs menampilkan `502 Bad Gateway`. Itu normal.
 
+> **Sekali saja, saat pertama memperbarui ke versi NextAuth:** sebelum `npm run build`, tambahkan
+> `AUTH_SECRET` ke `.env.local` (lihat bagian 5: `openssl rand -base64 33`, lalu
+> `echo "AUTH_SECRET=HASILNYA" >> .env.local`). Migrasi `nextauth_jwt` menghapus tabel sesi lama,
+> jadi setelah restart semua pengguna perlu masuk ulang satu kali.
+
 ## Bila Kaprodi lupa password
 
 Aplikasi belum terhubung ke layanan email, jadi tautan reset tidak dikirim ke email. Setelah Kaprodi mengisi
@@ -323,6 +338,7 @@ Buka tautan itu di browser lalu buat password baru. Nama dan email akun bisa diu
 | --- | --- |
 | `Permission denied (publickey)` saat SSH | Lokasi kunci salah atau pengguna salah. Pakai `-i "lokasi kunci"` dan `aogents@`, bukan `root@`. |
 | Login selalu kembali ke halaman masuk | Membuka lewat `http://` atau lewat IP langsung. Pakai `https://139-190-102-133.sslip.io`. |
+| Error `MissingSecret` di log, login gagal | `AUTH_SECRET` belum ada di `.env.local`. Tambahkan (bagian 5), lalu `sudo systemctl restart skripsilens`. |
 | `502 Bad Gateway` | Aplikasi belum jalan. Cek `sudo systemctl status skripsilens` dan `sudo journalctl -u skripsilens -n 50`. |
 | Situs tidak bisa dibuka sama sekali | Port 80/443 tertutup di firewall panel Biznet Gio, atau `sudo ufw status` belum mengizinkan Nginx Full. |
 | `413 Request Entity Too Large` saat unggah | Baris `client_max_body_size 5m;` belum ada di konfigurasi Nginx. |
